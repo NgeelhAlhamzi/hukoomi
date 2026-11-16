@@ -1,0 +1,159 @@
+// Hukoomi - Yemen Government Services App
+// Prisma schema (SQLite)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  name                String
+  phone               String   @unique
+  idNumber            String?  // رقم الهوية (citizen)
+  city                String   @default("المكلا")
+  role                String   @default("citizen") // citizen | admin_general | admin_passport | admin_idcard | admin_traffic | admin_business
+  passwordHash        String
+  status              String   @default("active") // active | suspended
+  notificationsEnabled Boolean @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  requests           ServiceRequest[]
+  wallets            WalletCard[]
+  notifications      Notification[]
+  activityLogs       ActivityLog[]
+  adminMessages      RequestMessage[] @relation("AdminMessages")
+}
+
+model Service {
+  id                   String   @id @default(cuid())
+  code                 String   @unique // ID-CARD | PASSPORT | LICENSE | BUSINESS | TRAFFIC
+  name                 String
+  type                 String   // online_full | in_person_once
+  duration             String
+  validity             String?
+  price                String   @default("يتم التأكيد من المكتب")
+  requiresOfficeVisit  Boolean  @default(false)
+  documents            String   // JSON array of required docs
+  features             String   // JSON array of features
+  notes                String?
+  iconName             String   @default("FileText")
+  adminRole            String   @default("admin_general") // which admin manages this
+  createdAt            DateTime @default(now())
+
+  requests             ServiceRequest[]
+  offices              Office[]
+}
+
+model Office {
+  id          String   @id @default(cuid())
+  name        String
+  city        String   // المكلا | عدن | صنعاء | إب | تعز
+  serviceCode String
+  address     String   @default("يتم التأكيد من المكتب")
+  phone       String   @default("يتم التأكيد من المكتب")
+  manager     String?
+  notes       String?
+  confirmed   Boolean  @default(false)
+  latitude    String?
+  longitude   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  service     Service  @relation(fields: [serviceCode], references: [code])
+}
+
+model ServiceRequest {
+  id                   String   @id @default(cuid())
+  trackingNumber       String   @unique
+  userId               String
+  serviceId           String
+  serviceCode         String
+  city                String
+  status              String   @default("reviewing") // reviewing | pending_fingerprint | pending_payment_confirm | ready_for_pickup | completed | rejected
+  progress            Int      @default(15)
+  rejectReason        String?
+  currentStep         String   @default("عبي الاستمارة")
+  paymentMethod       String?  // cash | hawala
+  paymentReceiptUrl   String?
+  paymentConfirmed    Boolean  @default(false)
+  citizenMessage      String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user                User     @relation(fields: [userId], references: [id])
+  service             Service  @relation(fields: [serviceId], references: [id])
+  messages            RequestMessage[]
+  steps               RequestStep[]
+}
+
+model RequestStep {
+  id          String   @id @default(cuid())
+  requestId   String
+  stepNumber  Int
+  title       String
+  phase       String   // online | in_person
+  status      String   @default("pending") // done | in_progress | pending
+  createdAt   DateTime @default(now())
+
+  request     ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+model RequestMessage {
+  id          String   @id @default(cuid())
+  requestId   String
+  fromAdminId String?
+  fromUserId  String?
+  message     String
+  createdAt   DateTime @default(now())
+
+  request     ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  admin       User?    @relation("AdminMessages", fields: [fromAdminId], references: [id])
+}
+
+model WalletCard {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // id_card | license | health
+  name        String
+  number      String
+  expiry      String   // "2030"
+  extra       String?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  body        String
+  type        String   // accepted | rejected | expiring | ready | payment_confirmed | info
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String   // login | logout | password_change | request_accept | request_reject | office_edit | user_create | user_suspend ...
+  details     String?
+  createdAt   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id])
+}
+
+model LoginAttempt {
+  id          String   @id @default(cuid())
+  phone       String
+  success     Boolean
+  createdAt   DateTime @default(now())
+}

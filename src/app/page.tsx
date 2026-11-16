@@ -1,0 +1,60 @@
+'use client'
+
+import { useEffect } from 'react'
+import { useAppStore } from '@/store/use-app-store'
+import { AuthScreen } from '@/components/auth/auth-screen'
+import { CitizenApp } from '@/components/citizen/citizen-app'
+import { AdminApp } from '@/components/admin/admin-app'
+import { HukoomiAssistant } from '@/components/assistant/hukoomi-assistant'
+import { Loader2 } from 'lucide-react'
+
+export default function Home() {
+  const user = useAppStore((s) => s.user)
+  const loading = useAppStore((s) => s.loading)
+  const setUser = useAppStore((s) => s.setUser)
+  const setLoading = useAppStore((s) => s.setLoading)
+
+  useEffect(() => {
+    let active = true
+    async function loadMe() {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' })
+        const data = await res.json()
+        if (active) setUser(data.user || null)
+      } catch {
+        if (active) setUser(null)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    loadMe()
+    return () => { active = false }
+  }, [setUser, setLoading])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary to-[#07261c]">
+        <div className="text-center space-y-4">
+          <div className="inline-flex items-center justify-center size-20 rounded-2xl bg-accent/20 border-2 border-accent">
+            <Loader2 className="size-10 text-accent animate-spin" />
+          </div>
+          <p className="text-white font-semibold">جاري التحميل...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <AuthScreen />
+  }
+
+  const isAdmin = user.role.startsWith('admin_')
+
+  return (
+    <>
+      {isAdmin ? <AdminApp /> : <CitizenApp />}
+      {/* Floating assistant - only for citizens */}
+      {!isAdmin && <HukoomiAssistant />}
+    </>
+  )
+}

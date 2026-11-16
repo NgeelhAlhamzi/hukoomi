@@ -1,0 +1,65 @@
+import { NextRequest } from 'next/server'
+import { db } from '@/lib/db'
+import { hashPassword, verifyPassword, generateToken, setSessionCookie, validatePassword } from '@/lib/auth'
+import { json, jsonError, handleApiError } from '@/lib/api'
+
+export const runtime = 'nodejs'
+
+export async function POST(req: NextRequest) {
+  return handleApiError(async () => {
+    const body = await req.json()
+    const { name, idNumber, phone, city, password, confirmPassword } = body as {
+      name?: string; idNumber?: string; phone?: string; city?: string; password?: string; confirmPassword?: string
+    }
+
+    if (!name || !phone || !city || !password) {
+      return jsonError('كل الحقول مطلوبة')
+    }
+    if (confirmPassword !== password) {
+      return jsonError('كلمتا المرور غير متطابقتين')
+    }
+    const pwdErr = validatePassword(password)
+    if (pwdErr) return jsonError(pwdErr)
+
+    const validCities = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز']
+    if (!validCities.includes(city)) return jsonError('اختر محافظة صحيحة')
+
+    // Unique phone check
+    const existing = await db.user.findUnique({ where: { phone: phone.trim() } })
+    if (existing) {
+      return jsonError('هذا الرقم مسجل مسبقاً، سجل دخول أو استخدم رقم ثاني', 409)
+    }
+
+    const user = await db.user.create({
+      data: {
+        name: name.trim(),
+        phone: phone.trim(),
+        idNumber: idNumber?.trim() || null,
+        city,
+        role: 'citizen',
+        passwordHash: hashPassword(password),
+        status: 'active',
+        notificationsEnabled: true,
+      },
+    })
+
+    const token = generateToken(user.id)
+    await setSessionCookie(token)
+    await db.activityLog.create({
+      data: { userId: user.id, action: 'register', details: 'تسجيل مواطن جديد' },
+    })
+
+    return json({
+      user: {
+        id: user.id,
+        name: user.name,
+        phone: user.phone,
+        idNumber: user.idNumber,
+        city: user.city,
+        role: user.role,
+        status: user.status,
+        notificationsEnabled: user.notificationsEnabled,
+      },
+    })
+  })
+}
