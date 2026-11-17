@@ -56,11 +56,11 @@ export function IdCardDashboard() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-primary flex items-center gap-2">
-          <IdCard className="size-6 text-accent" />
-          لوحة أدمن الأحوال - البطاقة الشخصية
+        <h1 className="text-lg sm:text-2xl font-bold text-primary flex items-center gap-2">
+          <IdCard className="size-5 sm:size-6 text-accent shrink-0" />
+          <span>لوحة أدمن الأحوال - البطاقة الشخصية</span>
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
           إدارة طلبات البطاقة الشخصية. تشمل بطاقة جديدة، تجديد، وبدل فاقد.
         </p>
       </div>
@@ -71,7 +71,7 @@ export function IdCardDashboard() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <StatCard
           label="قيد المراجعة"
           value={stats.reviewing}
@@ -129,11 +129,11 @@ function StatCard({
             </>
           ) : (
             <>
-              <div className="text-3xl font-bold text-primary leading-none">
+              <div className="text-2xl sm:text-3xl font-bold text-primary leading-none">
                 {value.toLocaleString('ar')}
               </div>
-              <div className="text-sm text-muted-foreground mt-2 font-medium">{label}</div>
-              {hint && <div className="text-xs text-muted-foreground/70 mt-0.5">{hint}</div>}
+              <div className="text-xs sm:text-sm text-muted-foreground mt-2 font-medium">{label}</div>
+              {hint && <div className="text-[11px] sm:text-xs text-muted-foreground/70 mt-0.5">{hint}</div>}
             </>
           )}
         </div>

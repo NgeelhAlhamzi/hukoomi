@@ -58,11 +58,11 @@ export function BusinessDashboard() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-primary flex items-center gap-2">
-          <Store className="size-6 text-accent" />
-          لوحة أدمن السجل التجاري
+        <h1 className="text-lg sm:text-2xl font-bold text-primary flex items-center gap-2">
+          <Store className="size-5 sm:size-6 text-accent shrink-0" />
+          <span>لوحة أدمن السجل التجاري</span>
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
           إدارة طلبات السجل التجاري: فتح محل، تجديد سجل، تعديل، أو إلغاء.
         </p>
       </div>
@@ -73,7 +73,7 @@ export function BusinessDashboard() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <StatCard
           label="محلات جديدة"
           value={stats.reviewing}
@@ -131,11 +131,11 @@ function StatCard({
             </>
           ) : (
             <>
-              <div className="text-3xl font-bold text-primary leading-none">
+              <div className="text-2xl sm:text-3xl font-bold text-primary leading-none">
                 {value.toLocaleString('ar')}
               </div>
-              <div className="text-sm text-muted-foreground mt-2 font-medium">{label}</div>
-              {hint && <div className="text-xs text-muted-foreground/70 mt-0.5">{hint}</div>}
+              <div className="text-xs sm:text-sm text-muted-foreground mt-2 font-medium">{label}</div>
+              {hint && <div className="text-[11px] sm:text-xs text-muted-foreground/70 mt-0.5">{hint}</div>}
             </>
           )}
         </div>

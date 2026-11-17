@@ -236,14 +236,14 @@ export function UserManagement() {
           <UserPlus className="size-4" /> إضافة موظف جديد
         </Button>
       </CardHeader>
-      <CardContent className="p-4 space-y-4">
+      <CardContent className="p-3 sm:p-4 space-y-4">
         <div className="relative">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
             placeholder="ابحث بالاسم، رقم الجوال، أو رقم الهوية..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pr-9 h-10 max-w-md"
+            className="pr-9 h-10 sm:max-w-md"
           />
         </div>
 
@@ -257,29 +257,110 @@ export function UserManagement() {
               <Skeleton key={i} className="h-14 w-full" />
             ))}
           </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-10 text-muted-foreground">
+            <Users className="size-10 mx-auto mb-2 opacity-40" />
+            <div className="font-semibold">لا يوجد مستخدمون مطابقون</div>
+          </div>
         ) : (
-          <div className="rounded-lg border border-border overflow-hidden bg-white">
-            <Table className="min-w-[920px]">
-              <TableHeader className="bg-secondary">
-                <TableRow className="border-border">
-                  <TableHead className="font-semibold text-primary">الاسم</TableHead>
-                  <TableHead className="font-semibold text-primary">رقم الجوال</TableHead>
-                  <TableHead className="font-semibold text-primary">نوع الحساب</TableHead>
-                  <TableHead className="font-semibold text-primary">المدينة</TableHead>
-                  <TableHead className="font-semibold text-primary">الحالة</TableHead>
-                  <TableHead className="font-semibold text-primary">كلمة المرور</TableHead>
-                  <TableHead className="font-semibold text-primary">إجراءات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                      لا يوجد مستخدمون مطابقون
-                    </TableCell>
+          <>
+            {/* Mobile: stacked cards */}
+            <div className="space-y-3 lg:hidden">
+              {filtered.map((u) => (
+                <div key={u.id} className="rounded-xl border border-border bg-white p-3 space-y-2.5 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-primary text-sm leading-tight">{u.name}</div>
+                      <div className="text-[11px] font-mono text-muted-foreground mt-0.5">{u.phone}</div>
+                    </div>
+                    {u.status === 'active' ? (
+                      <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 shrink-0">
+                        <CheckCircle2 className="size-3" /> نشط
+                      </Badge>
+                    ) : (
+                      <Badge className="bg-red-100 text-red-800 border-red-300 shrink-0">
+                        <PauseCircle className="size-3" /> موقوف
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 text-xs">
+                    <div className="bg-secondary rounded-md px-2 py-1.5">
+                      <div className="text-muted-foreground text-[10px]">نوع الحساب</div>
+                      <Badge variant="outline" className="text-[10px] mt-0.5">{ROLE_LABELS[u.role] || u.role}</Badge>
+                    </div>
+                    <div className="bg-secondary rounded-md px-2 py-1.5">
+                      <div className="text-muted-foreground text-[10px]">المدينة</div>
+                      <div className="font-semibold text-foreground">{u.city}</div>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    <Lock className="size-3" /> كلمة المرور: محمية بالهاش
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setPwdTarget(u)
+                        setNewPwd('')
+                        setPwdConfirm('')
+                      }}
+                      className="h-8 text-xs"
+                    >
+                      <KeyRound className="size-3.5" /> كلمة المرور
+                    </Button>
+                    {u.role !== 'admin_general' && (
+                      <>
+                        {u.status === 'active' ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSuspendTarget(u)}
+                            className="h-8 text-xs text-yellow-700 border-yellow-300 hover:bg-yellow-50"
+                          >
+                            <UserX className="size-3.5" /> إيقاف
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSuspendTarget(u)}
+                            className="h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                          >
+                            <UserCheck className="size-3.5" /> تفعيل
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setDeleteTarget(u)}
+                          className="h-8 text-xs text-destructive hover:bg-destructive hover:text-white"
+                        >
+                          <Trash2 className="size-3.5" /> حذف
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop: table */}
+            <div className="hidden lg:block rounded-lg border border-border bg-white overflow-hidden">
+              <Table className="min-w-[920px]">
+                <TableHeader className="bg-secondary">
+                  <TableRow className="border-border">
+                    <TableHead className="font-semibold text-primary">الاسم</TableHead>
+                    <TableHead className="font-semibold text-primary">رقم الجوال</TableHead>
+                    <TableHead className="font-semibold text-primary">نوع الحساب</TableHead>
+                    <TableHead className="font-semibold text-primary">المدينة</TableHead>
+                    <TableHead className="font-semibold text-primary">الحالة</TableHead>
+                    <TableHead className="font-semibold text-primary">كلمة المرور</TableHead>
+                    <TableHead className="font-semibold text-primary">إجراءات</TableHead>
                   </TableRow>
-                ) : (
-                  filtered.map((u) => (
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((u) => (
                     <TableRow key={u.id} className="border-border">
                       <TableCell className="font-semibold text-primary">{u.name}</TableCell>
                       <TableCell className="font-mono text-xs">{u.phone}</TableCell>
@@ -353,11 +434,11 @@ export function UserManagement() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </CardContent>
 

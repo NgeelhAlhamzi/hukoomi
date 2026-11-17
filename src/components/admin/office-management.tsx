@@ -156,9 +156,9 @@ export function OfficeManagement() {
           إدارة المكاتب
         </CardTitle>
       </CardHeader>
-      <CardContent className="p-4 space-y-4">
+      <CardContent className="p-3 sm:p-4 space-y-4">
         {/* Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
           <div className="relative sm:col-span-2">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
@@ -194,29 +194,76 @@ export function OfficeManagement() {
               <Skeleton key={i} className="h-14 w-full" />
             ))}
           </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-10 text-muted-foreground">
+            <Building2 className="size-10 mx-auto mb-2 opacity-40" />
+            <div className="font-semibold">لا توجد مكاتب مطابقة</div>
+          </div>
         ) : (
-          <div className="rounded-lg border border-border overflow-hidden bg-white">
-            <Table className="min-w-[860px]">
-              <TableHeader className="bg-secondary">
-                <TableRow className="border-border">
-                  <TableHead className="font-semibold text-primary">اسم المكتب</TableHead>
-                  <TableHead className="font-semibold text-primary">المدينة</TableHead>
-                  <TableHead className="font-semibold text-primary">الخدمة</TableHead>
-                  <TableHead className="font-semibold text-primary">العنوان</TableHead>
-                  <TableHead className="font-semibold text-primary">رقم الجوال</TableHead>
-                  <TableHead className="font-semibold text-primary">حالة التأكيد</TableHead>
-                  <TableHead className="font-semibold text-primary">إجراء</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                      لا توجد مكاتب مطابقة
-                    </TableCell>
+          <>
+            {/* Mobile: stacked cards */}
+            <div className="space-y-3 lg:hidden">
+              {filtered.map((o) => (
+                <div key={o.id} className="rounded-xl border border-border bg-white p-3 space-y-2 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="size-9 rounded-md bg-accent/15 flex items-center justify-center shrink-0">
+                        <Building2 className="size-4 text-primary" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-primary text-sm leading-tight truncate">{o.name}</div>
+                        <div className="text-[11px] text-muted-foreground mt-0.5">{o.city}</div>
+                      </div>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => openEdit(o)} className="h-8 text-xs shrink-0">
+                      <Pencil className="size-3.5" /> تعديل
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5 text-xs">
+                    <div className="bg-secondary rounded-md px-2 py-1.5">
+                      <div className="text-muted-foreground text-[10px]">الخدمة</div>
+                      <div className="font-semibold text-foreground">{o.serviceName}</div>
+                    </div>
+                    <div className="bg-secondary rounded-md px-2 py-1.5">
+                      <div className="text-muted-foreground text-[10px]">العنوان</div>
+                      <div className="font-semibold text-foreground">{o.address}</div>
+                    </div>
+                    <div className="bg-secondary rounded-md px-2 py-1.5">
+                      <div className="text-muted-foreground text-[10px]">رقم الجوال</div>
+                      <div className="font-mono text-foreground">{o.phone}</div>
+                    </div>
+                  </div>
+                  <div>
+                    {o.confirmed ? (
+                      <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300">
+                        <CheckCircle2 className="size-3" /> مؤكد
+                      </Badge>
+                    ) : (
+                      <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300">
+                        <Clock className="size-3" /> يتم التأكيد من المكتب
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop: table */}
+            <div className="hidden lg:block rounded-lg border border-border bg-white overflow-hidden">
+              <Table className="min-w-[860px]">
+                <TableHeader className="bg-secondary">
+                  <TableRow className="border-border">
+                    <TableHead className="font-semibold text-primary">اسم المكتب</TableHead>
+                    <TableHead className="font-semibold text-primary">المدينة</TableHead>
+                    <TableHead className="font-semibold text-primary">الخدمة</TableHead>
+                    <TableHead className="font-semibold text-primary">العنوان</TableHead>
+                    <TableHead className="font-semibold text-primary">رقم الجوال</TableHead>
+                    <TableHead className="font-semibold text-primary">حالة التأكيد</TableHead>
+                    <TableHead className="font-semibold text-primary">إجراء</TableHead>
                   </TableRow>
-                ) : (
-                  filtered.map((o) => (
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((o) => (
                     <TableRow key={o.id} className="border-border">
                       <TableCell className="font-semibold text-primary text-sm max-w-[220px]">
                         <div className="flex items-center gap-2">
@@ -253,11 +300,11 @@ export function OfficeManagement() {
                         </Button>
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </CardContent>
 

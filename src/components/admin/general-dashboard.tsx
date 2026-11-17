@@ -59,11 +59,11 @@ export function GeneralDashboard() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-primary flex items-center gap-2">
-          <BarChart3 className="size-6 text-accent" />
-          لوحة الأدمن العام
+        <h1 className="text-lg sm:text-2xl font-bold text-primary flex items-center gap-2">
+          <BarChart3 className="size-5 sm:size-6 text-accent shrink-0" />
+          <span>لوحة الأدمن العام</span>
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
           إحصائيات شاملة لكل الخدمات والمستخدمين والمكاتب.
         </p>
       </div>
@@ -75,7 +75,7 @@ export function GeneralDashboard() {
       )}
 
       {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           label="عدد المستخدمين"
           value={loading || !stats ? '—' : stats.users.toLocaleString('ar')}
@@ -192,8 +192,8 @@ function StatCard({
             </>
           ) : (
             <>
-              <div className="text-3xl font-bold text-primary leading-none truncate">{value}</div>
-              <div className="text-sm text-muted-foreground mt-2 font-medium">{label}</div>
+              <div className="text-xl sm:text-3xl font-bold text-primary leading-none truncate">{value}</div>
+              <div className="text-xs sm:text-sm text-muted-foreground mt-2 font-medium">{label}</div>
             </>
           )}
         </div>

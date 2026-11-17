@@ -121,7 +121,7 @@ export function AdminApp() {
 
   return (
     <div className="min-h-screen flex flex-col bg-secondary">
-      <div className="flex flex-1">
+      <div className="flex flex-1 flex-col lg:flex-row">
         {/* Mobile top bar */}
         <MobileTopBar
           open={sheetOpen}
@@ -171,7 +171,7 @@ export function AdminApp() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground hidden sm:inline">المدينة الحالية:</span>
-              <CitySelector />
+              <CitySelector allowAll />
             </div>
           </div>
 

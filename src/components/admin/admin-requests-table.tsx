@@ -180,9 +180,9 @@ export function AdminRequestsTable({ title, fixedServiceCode, refreshKey = 0, on
           {title || 'الطلبات'}
         </CardTitle>
       </CardHeader>
-      <CardContent className="p-4 space-y-4">
+      <CardContent className="p-3 sm:p-4 space-y-4">
         {/* Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           <div className="relative">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
@@ -222,8 +222,8 @@ export function AdminRequestsTable({ title, fixedServiceCode, refreshKey = 0, on
               ))}
             </SelectContent>
           </Select>
-          <div className="flex items-center justify-start text-xs text-muted-foreground px-2">
-            <span>
+          <div className="flex items-center justify-start sm:justify-end text-xs text-muted-foreground px-1 sm:px-2">
+            <span className="bg-secondary rounded-md px-2 py-1">
               {loading ? '...' : `${requests.length} طلب`}
             </span>
           </div>
@@ -236,9 +236,34 @@ export function AdminRequestsTable({ title, fixedServiceCode, refreshKey = 0, on
           </Alert>
         )}
 
-        {/* Table */}
-        <div className="rounded-lg border border-border overflow-hidden bg-white">
-          <Table className="min-w-[860px]">
+        {/* Mobile: stacked cards */}
+        <div className="space-y-3 lg:hidden">
+          {loading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-32 rounded-xl" />
+            ))
+          ) : requests.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Inbox className="size-10 mx-auto mb-2 opacity-40" />
+              <div className="font-semibold">لا توجد طلبات مطابقة</div>
+            </div>
+          ) : (
+            requests.map((r) => (
+              <RequestMobileCard
+                key={r.id}
+                request={r}
+                onAction={runAction}
+                rowLoading={rowLoading}
+                onReject={() => { setRejectTarget(r); setRejectReason('') }}
+                onMessage={() => { setMessageTarget(r); setMessageText('') }}
+              />
+            ))
+          )}
+        </div>
+
+        {/* Desktop: scrollable table */}
+        <div className="hidden lg:block rounded-lg border border-border bg-white overflow-hidden">
+          <Table>
             <TableHeader className="bg-secondary">
               <TableRow className="border-border">
                 <TableHead className="font-semibold text-primary">اسم المواطن</TableHead>
@@ -423,6 +448,118 @@ export function AdminRequestsTable({ title, fixedServiceCode, refreshKey = 0, on
         </DialogContent>
       </Dialog>
     </Card>
+  )
+}
+
+function RequestMobileCard({
+  request,
+  onAction,
+  rowLoading,
+  onReject,
+  onMessage,
+}: {
+  request: RequestDTO
+  onAction: (id: string, payload: ActionPayload) => void
+  rowLoading: string | null
+  onReject: () => void
+  onMessage: () => void
+}) {
+  const r = request
+  return (
+    <div className="rounded-xl border border-border bg-white p-3 space-y-2.5 shadow-sm">
+      {/* Header row: name + status */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="font-bold text-primary text-sm leading-tight">{r.citizenName}</div>
+          <div className="text-[11px] text-muted-foreground font-mono mt-0.5">{r.trackingNumber}</div>
+        </div>
+        <StatusBadge status={r.status} />
+      </div>
+
+      {/* Info grid */}
+      <div className="grid grid-cols-2 gap-1.5 text-xs">
+        <div className="bg-secondary rounded-md px-2 py-1.5">
+          <div className="text-muted-foreground text-[10px]">الخدمة</div>
+          <div className="font-semibold text-foreground truncate">{r.serviceName}</div>
+        </div>
+        <div className="bg-secondary rounded-md px-2 py-1.5">
+          <div className="text-muted-foreground text-[10px]">المدينة</div>
+          <div className="font-semibold text-foreground">{r.city}</div>
+        </div>
+        <div className="bg-secondary rounded-md px-2 py-1.5">
+          <div className="text-muted-foreground text-[10px]">رقم الهوية</div>
+          <div className="font-mono text-foreground truncate">{r.citizenIdNumber || '-'}</div>
+        </div>
+        <div className="bg-secondary rounded-md px-2 py-1.5">
+          <div className="text-muted-foreground text-[10px]">الخطوة الحالية</div>
+          <div className="font-semibold text-foreground truncate">{r.currentStep}</div>
+        </div>
+      </div>
+
+      {/* Progress bar */}
+      <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
+        <div
+          className="h-full bg-primary rounded-full transition-all"
+          style={{ width: `${r.progress}%` }}
+        />
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-wrap gap-1.5 pt-0.5">
+        {r.status === 'reviewing' && (
+          <>
+            <ActionButton
+              loading={rowLoading === r.id + 'accept'}
+              onClick={() => onAction(r.id, { action: 'accept' })}
+              variant="default"
+              icon={<Check className="size-3.5" />}
+              label="قبول"
+            />
+            <ActionButton
+              loading={rowLoading === r.id + 'reject'}
+              onClick={onReject}
+              variant="destructive"
+              icon={<X className="size-3.5" />}
+              label="رفض"
+            />
+          </>
+        )}
+        {r.status === 'pending_fingerprint' && (
+          <ActionButton
+            loading={rowLoading === r.id + 'fingerprint_done'}
+            onClick={() => onAction(r.id, { action: 'fingerprint_done' })}
+            variant="default"
+            icon={<Fingerprint className="size-3.5" />}
+            label="تمت البصمة"
+          />
+        )}
+        {r.status === 'ready_for_pickup' && (
+          <ActionButton
+            loading={rowLoading === r.id + 'printed'}
+            onClick={() => onAction(r.id, { action: 'printed' })}
+            variant="default"
+            icon={<PackageCheck className="size-3.5" />}
+            label="تم الإصدار"
+          />
+        )}
+        {r.status === 'pending_payment_confirm' && (
+          <ActionButton
+            loading={rowLoading === r.id + 'confirm_payment'}
+            onClick={() => onAction(r.id, { action: 'confirm_payment' })}
+            variant="default"
+            icon={<CreditCard className="size-3.5" />}
+            label="تأكيد الدفع"
+          />
+        )}
+        <ActionButton
+          loading={rowLoading === r.id + 'message'}
+          onClick={onMessage}
+          variant="outline"
+          icon={<MessageSquare className="size-3.5" />}
+          label="رسالة"
+        />
+      </div>
+    </div>
   )
 }
 

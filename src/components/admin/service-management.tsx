@@ -215,7 +215,7 @@ export function ServiceManagement() {
           <Plus className="size-4" /> إضافة خدمة جديدة
         </Button>
       </CardHeader>
-      <CardContent className="p-4">
+      <CardContent className="p-3 sm:p-4">
         {error ? (
           <Alert variant="destructive">
             <AlertDescription className="font-semibold">{error}</AlertDescription>
@@ -226,28 +226,75 @@ export function ServiceManagement() {
               <Skeleton key={i} className="h-14 w-full" />
             ))}
           </div>
+        ) : services.length === 0 ? (
+          <div className="text-center py-10 text-muted-foreground">
+            <Tag className="size-10 mx-auto mb-2 opacity-40" />
+            <div className="font-semibold">لا توجد خدمات بعد</div>
+            <div className="text-xs mt-1">اضغط &quot;إضافة خدمة جديدة&quot;.</div>
+          </div>
         ) : (
-          <div className="rounded-lg border border-border overflow-hidden bg-white">
-            <Table className="min-w-[820px]">
-              <TableHeader className="bg-secondary">
-                <TableRow className="border-border">
-                  <TableHead className="font-semibold text-primary">الخدمة</TableHead>
-                  <TableHead className="font-semibold text-primary">الكود</TableHead>
-                  <TableHead className="font-semibold text-primary">النوع</TableHead>
-                  <TableHead className="font-semibold text-primary">المدة</TableHead>
-                  <TableHead className="font-semibold text-primary">السعر</TableHead>
-                  <TableHead className="font-semibold text-primary">الإجراءات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {services.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                      لا توجد خدمات بعد. اضغط &quot;إضافة خدمة جديدة&quot;.
-                    </TableCell>
+          <>
+            {/* Mobile: stacked cards */}
+            <div className="space-y-3 lg:hidden">
+              {services.map((svc) => (
+                <div key={svc.id} className="rounded-xl border border-border bg-white p-3 space-y-2.5 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="size-9 rounded-md bg-accent/15 flex items-center justify-center shrink-0">
+                        <ServiceIcon name={svc.iconName} className="size-4 text-primary" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-primary text-sm leading-tight truncate">{svc.name}</div>
+                        <div className="text-[11px] font-mono text-muted-foreground mt-0.5">{svc.code}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 text-xs">
+                    <div className="bg-secondary rounded-md px-2 py-1.5">
+                      <div className="text-muted-foreground text-[10px]">النوع</div>
+                      <div className="font-semibold text-foreground">{svc.type === 'online_full' ? 'أونلاين كامل' : 'حضوري مرة واحدة'}</div>
+                    </div>
+                    <div className="bg-secondary rounded-md px-2 py-1.5">
+                      <div className="text-muted-foreground text-[10px]">المدة</div>
+                      <div className="font-semibold text-foreground">{svc.duration}</div>
+                    </div>
+                    <div className="bg-secondary rounded-md px-2 py-1.5 col-span-2">
+                      <div className="text-muted-foreground text-[10px]">السعر</div>
+                      <div className="font-semibold text-primary">{svc.price}</div>
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5 pt-0.5">
+                    <Button size="sm" variant="outline" onClick={() => openEdit(svc)} className="h-8 text-xs">
+                      <Pencil className="size-3.5" /> تعديل
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setDeleteTarget(svc)}
+                      className="h-8 text-xs text-destructive hover:bg-destructive hover:text-white"
+                    >
+                      <Trash2 className="size-3.5" /> حذف
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop: table */}
+            <div className="hidden lg:block rounded-lg border border-border bg-white overflow-hidden">
+              <Table className="min-w-[820px]">
+                <TableHeader className="bg-secondary">
+                  <TableRow className="border-border">
+                    <TableHead className="font-semibold text-primary">الخدمة</TableHead>
+                    <TableHead className="font-semibold text-primary">الكود</TableHead>
+                    <TableHead className="font-semibold text-primary">النوع</TableHead>
+                    <TableHead className="font-semibold text-primary">المدة</TableHead>
+                    <TableHead className="font-semibold text-primary">السعر</TableHead>
+                    <TableHead className="font-semibold text-primary">الإجراءات</TableHead>
                   </TableRow>
-                ) : (
-                  services.map((svc) => (
+                </TableHeader>
+                <TableBody>
+                  {services.map((svc) => (
                     <TableRow key={svc.id} className="border-border">
                       <TableCell className="font-semibold text-primary">
                         <div className="flex items-center gap-2">
@@ -279,11 +326,11 @@ export function ServiceManagement() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </CardContent>
 
