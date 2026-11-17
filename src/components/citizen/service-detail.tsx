@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/use-app-store'
 import type { ServiceDTO, OfficeDTO } from '@/lib/types'
 import { SERVICE_STEPS } from '@/lib/types'
 import { ServiceIcon } from '@/components/shared/service-icon'
+import { OfficeInfoBoxes } from '@/components/shared/office-info-boxes'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -340,6 +341,11 @@ export function ServiceDetail() {
           </Card>
         )}
       </section>
+
+      {/* Office info boxes (Section 4 requirement) */}
+      {inPersonSteps.length > 0 && office && (
+        <OfficeInfoBoxes confirmed={office.confirmed} />
+      )}
 
       {/* Action buttons */}
       <div className="sticky bottom-4 z-30 bg-secondary/80 backdrop-blur-sm rounded-xl p-3 border border-border shadow-lg">

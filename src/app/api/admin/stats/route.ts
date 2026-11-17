@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import type { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
@@ -12,11 +13,13 @@ export async function GET(req: NextRequest) {
     const city = req.nextUrl.searchParams.get('city')
     const serviceCode = req.nextUrl.searchParams.get('serviceCode')
 
-    const reqWhere: { city?: string; serviceCode?: string } = {}
+    const reqWhere: Prisma.ServiceRequestWhereInput = {}
     if (city && city !== 'all') reqWhere.city = city
     if (me.role !== 'admin_general') {
-      const svc = await db.service.findFirst({ where: { adminRole: me.role } })
-      if (svc) reqWhere.serviceCode = svc.code
+      const svcs = await db.service.findMany({ where: { adminRole: me.role } })
+      const codes = svcs.map((s) => s.code)
+      if (codes.length === 1) reqWhere.serviceCode = codes[0]
+      else if (codes.length > 1) reqWhere.serviceCode = { in: codes }
     } else if (serviceCode && serviceCode !== 'all') {
       reqWhere.serviceCode = serviceCode
     }

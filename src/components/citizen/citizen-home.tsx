@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/use-app-store'
 import type { ServiceDTO, OfficeDTO } from '@/lib/types'
 import { SERVICE_STEPS } from '@/lib/types'
 import { ServiceIcon } from '@/components/shared/service-icon'
+import { OfficeInfoBoxes } from '@/components/shared/office-info-boxes'
 import { Footer } from '@/components/layout/footer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -359,6 +360,9 @@ export function CitizenHome() {
             ))}
           </div>
         )}
+
+        {/* Office info boxes (Section 4 requirement) */}
+        {cityOffices.length > 0 && <OfficeInfoBoxes />}
       </section>
 
       <Footer variant="default" />

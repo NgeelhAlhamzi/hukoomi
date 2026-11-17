@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import type { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
@@ -16,11 +17,13 @@ export async function GET(req: NextRequest) {
     const status = req.nextUrl.searchParams.get('status')
     const search = req.nextUrl.searchParams.get('search')
 
-    // General admin sees all; specific admins see only their service
-    const where: { serviceCode?: string; city?: string; status?: string; OR?: unknown[] } = {}
+    // General admin sees all; specific admins see only their services (may be multiple)
+    const where: Prisma.ServiceRequestWhereInput = {}
     if (me.role !== 'admin_general') {
-      const svc = await db.service.findFirst({ where: { adminRole: me.role } })
-      if (svc) where.serviceCode = svc.code
+      const svcs = await db.service.findMany({ where: { adminRole: me.role } })
+      const codes = svcs.map((s) => s.code)
+      if (codes.length === 1) where.serviceCode = codes[0]
+      else if (codes.length > 1) where.serviceCode = { in: codes }
     }
     if (serviceCode && serviceCode !== 'all') where.serviceCode = serviceCode
     if (city && city !== 'all') where.city = city
@@ -28,7 +31,8 @@ export async function GET(req: NextRequest) {
     if (search) {
       where.OR = [
         { trackingNumber: { contains: search } },
-        { citizenName: { contains: search } },
+        { user: { name: { contains: search } } },
+        { user: { phone: { contains: search } } },
       ]
     }
 
