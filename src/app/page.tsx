@@ -6,6 +6,7 @@ import { AuthScreen } from '@/components/auth/auth-screen'
 import { CitizenApp } from '@/components/citizen/citizen-app'
 import { AdminApp } from '@/components/admin/admin-app'
 import { HukoomiAssistant } from '@/components/assistant/hukoomi-assistant'
+import { AuthRequiredDialog } from '@/components/shared/auth-required-dialog'
 import { Loader2 } from 'lucide-react'
 
 export default function Home() {
@@ -44,17 +45,17 @@ export default function Home() {
     )
   }
 
-  if (!user) {
-    return <AuthScreen />
+  // Logged-in admin -> admin app
+  if (user && user.role.startsWith('admin_')) {
+    return <AdminApp />
   }
 
-  const isAdmin = user.role.startsWith('admin_')
-
+  // Logged-in citizen OR guest citizen -> citizen app
   return (
     <>
-      {isAdmin ? <AdminApp /> : <CitizenApp />}
-      {/* Floating assistant - only for citizens */}
-      {!isAdmin && <HukoomiAssistant />}
+      <CitizenApp />
+      <HukoomiAssistant />
+      <AuthRequiredDialog />
     </>
   )
 }

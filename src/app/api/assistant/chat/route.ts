@@ -1,12 +1,10 @@
 import { NextRequest } from 'next/server'
-import { json, jsonError, handleApiError } from '@/lib/api'
+import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
+import { json, jsonError, handleApiError } from '@/lib/api'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
-
-// Rule-based responses for the 4 quick intents + free-form fallback.
-// The LLM is used as enhancement, but rule-based ensures the chat NEVER stops.
 
 type Msg = { role: 'assistant' | 'user'; content: string }
 
@@ -28,7 +26,7 @@ function ruleBasedReply(message: string, userName: string, history: Msg[]): stri
     return `اكتب رقم اللوحة أو انطقه بالصوت، وأنا أجيب لك المخالفات.`
   }
   if (m.includes('استعلام') || lower.includes('استعلام')) {
-    return `اكتب رقم طلبك (مثل PASS-XXXXXX) وأجيب لك حالته.`
+    return `اكتب رقم طلبك (مثل HUK-2026-001) وأجيب لك حالته.`
   }
 
   // Ask for name follow-up
@@ -68,23 +66,62 @@ function ruleBasedReply(message: string, userName: string, history: Msg[]): stri
   return `تمام، فهمت. اقدر اساعدك في الخدمات الحكومية: جواز، بطاقة، رخصة، سجل تجاري، مخالفات. أي وحدة منهم تبي؟`
 }
 
+// GET a specific chat with all its messages
+export async function GET(req: NextRequest) {
+  return handleApiError(async () => {
+    const me = await getCurrentUser()
+    if (!me) return jsonError('غير مصرح', 401)
+    const chatId = req.nextUrl.searchParams.get('chatId')
+    if (!chatId) return jsonError('حدد المحادثة')
+    const chat = await db.chat.findUnique({
+      where: { id: chatId },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    })
+    if (!chat || chat.userId !== me.id) return jsonError('المحادثة غير موجودة', 404)
+    return json({
+      chat: {
+        id: chat.id,
+        title: chat.title,
+        messages: chat.messages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          createdAt: m.createdAt.toISOString(),
+        })),
+      },
+    })
+  })
+}
+
+// POST send a message - generates reply via LLM (with rule-based fallback),
+// persists user message + assistant reply to DB
 export async function POST(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
     if (!me) return jsonError('غير مصرح', 401)
     const body = await req.json()
-    const { message, history } = body as { message?: string; history?: Msg[] }
+    const { message, history, chatId } = body as { message?: string; history?: Msg[]; chatId?: string }
     if (!message) return jsonError('اكتب رسالة')
 
     const historyArr: Msg[] = Array.isArray(history) ? history : []
     const userName = me.name.split(' ')[0] || 'صديقي'
+
+    // Ensure we have a chat session; create one if not provided
+    let activeChatId = chatId
+    if (!activeChatId) {
+      const newChat = await db.chat.create({ data: { userId: me.id, title: message.slice(0, 40) } })
+      activeChatId = newChat.id
+    }
+
+    // Save user message
+    await db.chatMessage.create({ data: { chatId: activeChatId, role: 'user', content: message } })
 
     // Try LLM enhancement (non-blocking, fallback to rule-based)
     let reply = ''
     try {
       const ZAI = (await import('z-ai-web-dev-sdk')).default
       const zai = await ZAI.create()
-      const systemPrompt = `أنت "حكومي"، مساعد ذكي لتطبيق خدمات حكومية يمنية. تتكلم باللهجة اليمنية بشكل ودود ومختصر. المواطن اسمه ${me.name} من مدينة ${me.city}. 
+      const systemPrompt = `أنت "حكومي"، مساعد ذكي لتطبيق خدمات حكومية يمنية. تتكلم باللهجة اليمنية بشكل ودود ومختصر. المواطن اسمه ${me.name} من مدينة ${me.city}.
 الخدمات المتاحة:
 - جواز سفر (PASSPORT) - يحتاج بصمة مرة واحدة، 4 أيام
 - بطاقة شخصية (ID-CARD) - أونلاين بالكامل، 1 يوم، صلاحية 10 سنوات
@@ -92,7 +129,7 @@ export async function POST(req: NextRequest) {
 - سجل تجاري (BUSINESS) - يحتاج حضور، 5 أيام
 - مخالفات مرور (TRAFFIC) - استعلام فوري مجاني
 
-المكاتب متوفرة في: المكلا، عدن، صنعاء، إب، تعز.
+المكاتب متوفرة في: المكلا، عدن، صنعاء، إب، تعز، أبين.
 الأسعار: "يتم التأكيد من المكتب" - لا تخترع أسعاراً.
 
 عندما يطلب المواطن خدمة، اسأله عن اسمه الثلاثي ثم رقم هويته ثم وجهه لبدء الطلب. اجعل ردودك قصيرة وودودة كأنك تتكلم في واتساب.`
@@ -113,6 +150,23 @@ export async function POST(req: NextRequest) {
       reply = ruleBasedReply(message, userName, historyArr)
     }
 
-    return json({ reply })
+    // Save assistant reply
+    await db.chatMessage.create({ data: { chatId: activeChatId, role: 'assistant', content: reply } })
+
+    return json({ reply, chatId: activeChatId })
+  })
+}
+
+// DELETE a chat (and all its messages - cascading)
+export async function DELETE(req: NextRequest) {
+  return handleApiError(async () => {
+    const me = await getCurrentUser()
+    if (!me) return jsonError('غير مصرح', 401)
+    const chatId = req.nextUrl.searchParams.get('chatId')
+    if (!chatId) return jsonError('حدد المحادثة')
+    const chat = await db.chat.findUnique({ where: { id: chatId } })
+    if (!chat || chat.userId !== me.id) return jsonError('المحادثة غير موجودة', 404)
+    await db.chat.delete({ where: { id: chatId } })
+    return json({ ok: true })
   })
 }

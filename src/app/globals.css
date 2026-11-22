@@ -113,6 +113,30 @@
     font-family: var(--font-cairo), system-ui, sans-serif;
     overflow-x: hidden;
   }
+  /* All inputs: golden focus border + subtle shadow */
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: #D4AF37 !important;
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18) !important;
+    outline: none;
+  }
+  /* Buttons: press feedback */
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  button {
+    transition: transform 0.08s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+}
+
+/* Loading overlay shown during page loads */
+@keyframes hukoomi-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.hukoomi-fade {
+  animation: hukoomi-fade 0.2s ease-out;
 }
 
 /* Custom scrollbar */

@@ -6,7 +6,7 @@ export function Footer({ variant = 'default' }: { variant?: 'default' | 'login' 
       <div className="max-w-5xl mx-auto text-center space-y-2">
         {variant === 'login' && (
           <p className="text-xs text-accent bg-accent/10 border border-accent/30 rounded-lg py-2 px-3 inline-block">
-            النسخة التجريبية: كلمات المرور محمية بالهاش بـ bcrypt في السيرفر
+            كلمات المرور محمية بالهاش بـ bcrypt في السيرفر
           </p>
         )}
         {variant === 'office' && (

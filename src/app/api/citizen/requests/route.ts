@@ -2,18 +2,21 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
-import { SERVICE_STEPS, TRACKING_PREFIX } from '@/lib/types'
+import { SERVICE_STEPS } from '@/lib/types'
 
 export const runtime = 'nodejs'
 
-// GET citizen requests (optionally filter by status)
+// GET citizen requests (optionally filter by status / drafts)
 export async function GET(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
     if (!me) return jsonError('غير مصرح', 401)
     const status = req.nextUrl.searchParams.get('status')
-    const where: { userId: string; status?: string } = { userId: me.id }
+    const drafts = req.nextUrl.searchParams.get('drafts')
+    const where: { userId: string; status?: string; isDraft?: boolean } = { userId: me.id }
     if (status && status !== 'all') where.status = status
+    if (drafts === 'only') where.isDraft = true
+    else if (drafts === 'exclude') where.isDraft = false
     const requests = await db.serviceRequest.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -32,6 +35,9 @@ export async function GET(req: NextRequest) {
         currentStep: r.currentStep,
         paymentMethod: r.paymentMethod,
         paymentConfirmed: r.paymentConfirmed,
+        isDraft: r.isDraft,
+        requestType: r.requestType,
+        formData: r.formData,
         createdAt: r.createdAt.toISOString(),
         updatedAt: r.updatedAt.toISOString(),
         steps: r.steps.map((s) => ({
@@ -42,24 +48,58 @@ export async function GET(req: NextRequest) {
   })
 }
 
-// POST create new request (citizen)
+// POST create new request (citizen) - handles FormData with file uploads
 export async function POST(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
     if (!me) return jsonError('غير مصرح', 401)
     if (me.role !== 'citizen') return jsonError('هذه الخدمة للمواطنين فقط', 403)
-    const body = await req.json()
-    const { serviceCode, city, draft } = body as { serviceCode?: string; city?: string; draft?: boolean }
+
+    let serviceCode: string | null = null
+    let city: string | null = null
+    let requestType: string | null = null
+    let draft = false
+    let formDataJson = '{}'
+    const files: { key: string; file: File }[] = []
+
+    const contentType = req.headers.get('content-type') || ''
+    if (contentType.includes('multipart/form-data')) {
+      const form = await req.formData()
+      serviceCode = (form.get('serviceCode') as string) || null
+      city = (form.get('city') as string) || null
+      requestType = (form.get('requestType') as string) || null
+      draft = form.get('draft') === 'true'
+      formDataJson = (form.get('formData') as string) || '{}'
+      for (const [key, value] of form.entries()) {
+        if (key.startsWith('file_') && value instanceof File) {
+          files.push({ key: key.replace('file_', ''), file: value })
+        }
+      }
+    } else {
+      // legacy JSON path
+      const body = await req.json()
+      serviceCode = body.serviceCode || null
+      city = body.city || null
+      draft = body.draft || false
+    }
+
     if (!serviceCode) return jsonError('حدد الخدمة')
     const service = await db.service.findUnique({ where: { code: serviceCode } })
     if (!service) return jsonError('الخدمة غير موجودة', 404)
-    const validCities = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز']
+    const validCities = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز', 'أبين']
     const reqCity = city && validCities.includes(city) ? city : me.city
 
-    const tracking = `${TRACKING_PREFIX[serviceCode]}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+    // Generate HUK-2026-XXX tracking number (sequential per year)
+    const year = new Date().getFullYear()
+    const prefix = `HUK-${year}-`
+    const count = await db.serviceRequest.count({ where: { trackingNumber: { startsWith: prefix } } })
+    const seq = String(count + 1).padStart(3, '0')
+    const tracking = `${prefix}${seq}`
+
     const stepsDef = SERVICE_STEPS[serviceCode]
-    const status = draft ? 'reviewing' : 'reviewing'
-    const firstStep = stepsDef.online[0] ?? 'قيد المراجعة'
+    const status = 'reviewing'
+    const firstStep = draft ? 'مسودة' : (stepsDef.online[0] ?? 'قيد المراجعة')
+    const progress = draft ? 5 : 20
 
     const newReq = await db.serviceRequest.create({
       data: {
@@ -69,43 +109,74 @@ export async function POST(req: NextRequest) {
         serviceCode: service.code,
         city: reqCity,
         status,
-        progress: 15,
+        progress,
         currentStep: firstStep,
+        formData: formDataJson,
+        isDraft: draft,
+        requestType,
       },
     })
 
-    // Create steps
-    let stepNum = 1
-    const firstOnline = stepsDef.online[0]
-    for (let i = 0; i < stepsDef.online.length; i++) {
-      await db.requestStep.create({
+    // Save attachments to /public/uploads
+    for (const { key, file } of files) {
+      try {
+        const arrayBuffer = await file.arrayBuffer()
+        const buffer = Buffer.from(arrayBuffer)
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+        const fileName = `${newReq.id}_${key}_${Date.now()}_${safeName}`
+        // write to public/uploads
+        const { writeFile, mkdir } = await import('fs/promises')
+        const path = await import('path')
+        const uploadsDir = path.join(process.cwd(), 'public', 'uploads')
+        await mkdir(uploadsDir, { recursive: true })
+        await writeFile(path.join(uploadsDir, fileName), buffer)
+        const filePath = `/uploads/${fileName}`
+        await db.requestAttachment.create({
+          data: {
+            requestId: newReq.id,
+            fieldKey: key,
+            fileName: file.name,
+            filePath,
+            fileType: file.type || null,
+          },
+        })
+      } catch {
+        // ignore file errors - request still created
+      }
+    }
+
+    // Create steps (only for non-draft)
+    if (!draft) {
+      let stepNum = 1
+      for (let i = 0; i < stepsDef.online.length; i++) {
+        await db.requestStep.create({
+          data: {
+            requestId: newReq.id,
+            stepNumber: stepNum++,
+            title: stepsDef.online[i],
+            phase: 'online',
+            status: i === 0 ? 'in_progress' : 'pending',
+          },
+        })
+      }
+      for (const t of stepsDef.inPerson) {
+        await db.requestStep.create({
+          data: { requestId: newReq.id, stepNumber: stepNum++, title: t, phase: 'in_person', status: 'pending' },
+        })
+      }
+
+      // Notify citizen
+      await db.notification.create({
         data: {
-          requestId: newReq.id,
-          stepNumber: stepNum++,
-          title: stepsDef.online[i],
-          phase: 'online',
-          status: i === 0 ? 'in_progress' : 'pending',
+          userId: me.id,
+          title: 'تم استلام طلبك',
+          body: `طلب ${service.name} برقم ${tracking} قيد المراجعة.`,
+          type: 'info',
         },
       })
     }
-    for (const t of stepsDef.inPerson) {
-      await db.requestStep.create({
-        data: { requestId: newReq.id, stepNumber: stepNum++, title: t, phase: 'in_person', status: 'pending' },
-      })
-    }
-    void firstOnline
-
-    // Notify citizen
-    await db.notification.create({
-      data: {
-        userId: me.id,
-        title: 'تم استلام طلبك',
-        body: `طلب ${service.name} برقم ${tracking} قيد المراجعة.`,
-        type: 'info',
-      },
-    })
     await db.activityLog.create({
-      data: { userId: me.id, action: 'request_create', details: `طلب جديد ${service.code} - ${tracking}` },
+      data: { userId: me.id, action: 'request_create', details: `${draft ? 'مسودة' : 'طلب جديد'} ${service.code} - ${tracking}` },
     })
     return json({ ok: true, trackingNumber: tracking, id: newReq.id })
   })

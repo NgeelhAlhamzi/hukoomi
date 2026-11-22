@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { PasswordInput } from '@/components/shared/password-input'
 import { Loader2, KeyRound } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -92,45 +93,30 @@ export function ChangePasswordDialog({ open, onOpenChange, title = 'تغيير �
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-old">كلمة المرور القديمة</Label>
-            <Input
-              id="cp-old"
-              type="password"
-              value={oldPwd}
-              onChange={(e) => setOldPwd(e.target.value)}
-              placeholder="••••••••"
-              required
-              autoComplete="current-password"
-              className="h-10"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-new">كلمة المرور الجديدة</Label>
-            <Input
-              id="cp-new"
-              type="password"
-              value={newPwd}
-              onChange={(e) => setNewPwd(e.target.value)}
-              placeholder="••••••••"
-              required
-              autoComplete="new-password"
-              className="h-10"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-confirm">تأكيد كلمة المرور الجديدة</Label>
-            <Input
-              id="cp-confirm"
-              type="password"
-              value={confirmPwd}
-              onChange={(e) => setConfirmPwd(e.target.value)}
-              placeholder="••••••••"
-              required
-              autoComplete="new-password"
-              className="h-10"
-            />
-          </div>
+          <PasswordInput
+            label="كلمة المرور القديمة"
+            value={oldPwd}
+            onChange={(e) => setOldPwd(e.target.value)}
+            placeholder="••••••••"
+            required
+            autoComplete="current-password"
+          />
+          <PasswordInput
+            label="كلمة المرور الجديدة"
+            value={newPwd}
+            onChange={(e) => setNewPwd(e.target.value)}
+            placeholder="••••••••"
+            required
+            autoComplete="new-password"
+          />
+          <PasswordInput
+            label="تأكيد كلمة المرور الجديدة"
+            value={confirmPwd}
+            onChange={(e) => setConfirmPwd(e.target.value)}
+            placeholder="••••••••"
+            required
+            autoComplete="new-password"
+          />
           <p className="text-xs text-muted-foreground">8 أحرف على الأقل، حرف كبير، ورقم</p>
 
           <DialogFooter>

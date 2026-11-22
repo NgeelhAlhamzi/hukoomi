@@ -1,6 +1,6 @@
 import { db } from './db'
 import { hashPassword } from './auth'
-import { SERVICES_SEED, OFFICES_SEED, DEMO_USERS, DEMO_REQUESTS } from './constants'
+import { SERVICES_SEED, OFFICES_SEED, DEMO_USERS, DEMO_REQUESTS, DEFAULT_SETTINGS } from './constants'
 import { SERVICE_STEPS, TRACKING_PREFIX } from './types'
 
 let seeded = false
@@ -11,6 +11,9 @@ export async function seedDatabase() {
   const existingAdmin = await db.user.findFirst({ where: { role: { startsWith: 'admin_' } } })
   if (existingAdmin) {
     seeded = true
+    // Even on existing DB, ensure settings + missing offices exist (e.g. newly added Abyan)
+    await ensureSettings()
+    await ensureMissingOffices()
     return
   }
 
@@ -160,9 +163,53 @@ export async function seedDatabase() {
     data: {
       userId: null,
       action: 'system_seed',
-      details: 'تم تهيئة قاعدة البيانات بالبيانات التجريبية الأولية',
+      details: 'تم تهيئة قاعدة البيانات بالبيانات الأولية',
     },
   })
 
+  // Ensure settings exist
+  await ensureSettings()
+
   seeded = true
+}
+
+// Ensure default settings exist (hawala phone etc.)
+async function ensureSettings() {
+  try {
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+      const existing = await db.setting.findUnique({ where: { key } })
+      if (!existing) {
+        await db.setting.create({ data: { key, value } })
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+// Add offices that are missing (e.g. newly added Abyan governorate)
+async function ensureMissingOffices() {
+  try {
+    for (const o of OFFICES_SEED) {
+      const exists = await db.office.findFirst({
+        where: { name: o.name, city: o.city, serviceCode: o.serviceCode },
+      })
+      if (!exists) {
+        await db.office.create({
+          data: {
+            name: o.name,
+            city: o.city,
+            serviceCode: o.serviceCode,
+            address: o.address,
+            phone: o.phone,
+            manager: o.manager ?? null,
+            notes: o.notes ?? null,
+            confirmed: o.confirmed,
+          },
+        })
+      }
+    }
+  } catch {
+    // ignore
+  }
 }

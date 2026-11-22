@@ -8,18 +8,21 @@ type NavItem = {
   view: CitizenView
   label: string
   icon: typeof Home
+  requiresAuth: boolean
 }
 
 const ITEMS: NavItem[] = [
-  { view: 'home', label: 'الرئيسية', icon: Home },
-  { view: 'requests', label: 'طلباتي', icon: FileText },
-  { view: 'wallet', label: 'محفظتي', icon: Wallet },
-  { view: 'profile', label: 'حسابي', icon: User },
+  { view: 'home', label: 'الرئيسية', icon: Home, requiresAuth: false },
+  { view: 'requests', label: 'طلباتي', icon: FileText, requiresAuth: true },
+  { view: 'wallet', label: 'محفظتي', icon: Wallet, requiresAuth: true },
+  { view: 'profile', label: 'حسابي', icon: User, requiresAuth: true },
 ]
 
 export function BottomNav() {
   const citizenView = useAppStore((s) => s.citizenView)
   const setCitizenView = useAppStore((s) => s.setCitizenView)
+  const user = useAppStore((s) => s.user)
+  const requireAuth = useAppStore((s) => s.requireAuth)
 
   return (
     <nav
@@ -34,7 +37,13 @@ export function BottomNav() {
             <button
               key={item.view}
               type="button"
-              onClick={() => setCitizenView(item.view)}
+              onClick={() => {
+                if (item.requiresAuth && !user) {
+                  requireAuth('سجل دخول عشان تكمل طلبك')
+                  return
+                }
+                setCitizenView(item.view)
+              }}
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'flex flex-col items-center justify-center gap-1 py-2.5 min-h-[56px] transition-colors',

@@ -3,41 +3,51 @@
 import { create } from 'zustand'
 import type { SafeUserDTO } from '@/lib/types'
 
-export type CitizenView = 'home' | 'requests' | 'wallet' | 'profile' | 'service-detail' | 'office' | 'payment' | 'tracking' | 'notifications'
-export type AdminView = 'dashboard' | 'requests' | 'users' | 'offices' | 'services' | 'activity'
+export type CitizenView = 'home' | 'requests' | 'wallet' | 'profile' | 'service-detail' | 'office' | 'payment' | 'tracking' | 'notifications' | 'about' | 'service-form'
+export type AdminView = 'dashboard' | 'requests' | 'users' | 'offices' | 'services' | 'activity' | 'settings' | 'about'
 
 type AppState = {
   user: SafeUserDTO | null
+  isGuest: boolean
   loading: boolean
   citizenView: CitizenView
   adminView: AdminView
   selectedServiceCode: string | null
   selectedRequestId: string | null
   city: string
+  authRequiredReason: string | null
   setUser: (u: SafeUserDTO | null) => void
+  setGuest: (g: boolean) => void
   setLoading: (b: boolean) => void
   setCitizenView: (v: CitizenView) => void
   setAdminView: (v: AdminView) => void
   selectService: (code: string) => void
   selectRequest: (id: string) => void
   setCity: (c: string) => void
+  requireAuth: (reason?: string) => void
+  clearAuthRequirement: () => void
   logout: () => void
 }
 
 export const useAppStore = create<AppState>((set) => ({
   user: null,
+  isGuest: true,
   loading: true,
   citizenView: 'home',
   adminView: 'dashboard',
   selectedServiceCode: null,
   selectedRequestId: null,
   city: 'المكلا',
-  setUser: (u) => set({ user: u, loading: false }),
+  authRequiredReason: null,
+  setUser: (u) => set({ user: u, loading: false, isGuest: false, authRequiredReason: null }),
+  setGuest: (g) => set({ isGuest: g }),
   setLoading: (b) => set({ loading: b }),
   setCitizenView: (v) => set({ citizenView: v }),
   setAdminView: (v) => set({ adminView: v }),
   selectService: (code) => set({ selectedServiceCode: code, citizenView: 'service-detail' }),
   selectRequest: (id) => set({ selectedRequestId: id, citizenView: 'tracking' }),
   setCity: (c) => set({ city: c }),
-  logout: () => set({ user: null, citizenView: 'home', adminView: 'dashboard', selectedServiceCode: null, selectedRequestId: null }),
+  requireAuth: (reason) => set({ authRequiredReason: reason || 'سجل دخول عشان تكمل طلبك' }),
+  clearAuthRequirement: () => set({ authRequiredReason: null }),
+  logout: () => set({ user: null, isGuest: true, citizenView: 'home', adminView: 'dashboard', selectedServiceCode: null, selectedRequestId: null, authRequiredReason: null }),
 }))

@@ -28,6 +28,7 @@ model User {
   notifications      Notification[]
   activityLogs       ActivityLog[]
   adminMessages      RequestMessage[] @relation("AdminMessages")
+  chats              Chat[]
 }
 
 model Service {
@@ -83,6 +84,9 @@ model ServiceRequest {
   paymentReceiptUrl   String?
   paymentConfirmed    Boolean  @default(false)
   citizenMessage      String?
+  formData            String?  // JSON of submitted form fields (name, idNumber, requestType, shopName, ...)
+  isDraft             Boolean  @default(false)
+  requestType         String?  // جديد / تجديد / بدل فاقد / أول مرة / بدل تالف / فتح محل ...
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -90,6 +94,19 @@ model ServiceRequest {
   service             Service  @relation(fields: [serviceId], references: [id])
   messages            RequestMessage[]
   steps               RequestStep[]
+  attachments         RequestAttachment[]
+}
+
+model RequestAttachment {
+  id          String   @id @default(cuid())
+  requestId   String
+  fieldKey    String   // e.g. "idCardImage", "oldPassport", "photo4x6", ...
+  fileName    String
+  filePath    String   // relative path under /public/uploads
+  fileType    String?  // mime type
+  createdAt   DateTime @default(now())
+
+  request     ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 }
 
 model RequestStep {
@@ -156,4 +173,33 @@ model LoginAttempt {
   phone       String
   success     Boolean
   createdAt   DateTime @default(now())
+}
+
+// AI assistant chat sessions - persisted in DB so users access their history from any device
+model Chat {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String   @default("محادثة جديدة")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    ChatMessage[]
+}
+
+model ChatMessage {
+  id          String   @id @default(cuid())
+  chatId      String
+  role        String   // user | assistant
+  content     String
+  createdAt   DateTime @default(now())
+
+  chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+}
+
+// Key-value app settings editable by general admin (e.g. hawala phone number)
+model Setting {
+  key         String   @id
+  value       String
+  updatedAt   DateTime @updatedAt
 }

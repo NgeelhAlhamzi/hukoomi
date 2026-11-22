@@ -41,6 +41,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { PasswordInput } from '@/components/shared/password-input'
 import { useToast } from '@/hooks/use-toast'
 import { ROLE_LABELS, CITIES } from '@/lib/constants'
 import {
@@ -512,17 +513,13 @@ export function UserManagement() {
                 </Select>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="u-pass">كلمة المرور</Label>
-              <Input
-                id="u-pass"
-                type="password"
-                value={newUser.password}
-                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                placeholder="••••••••"
-                required
-              />
-            </div>
+            <PasswordInput
+              label="كلمة المرور"
+              value={newUser.password}
+              onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+              placeholder="••••••••"
+              required
+            />
             <p className="text-xs text-muted-foreground">8 أحرف على الأقل، حرف كبير، ورقم</p>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)} disabled={submitting}>
@@ -548,28 +545,20 @@ export function UserManagement() {
             <DialogDescription>المستخدم: {pwdTarget?.name}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handlePwdSubmit} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="up-pass">كلمة المرور الجديدة</Label>
-              <Input
-                id="up-pass"
-                type="password"
-                value={newPwd}
-                onChange={(e) => setNewPwd(e.target.value)}
-                placeholder="••••••••"
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="up-confirm">تأكيد كلمة المرور</Label>
-              <Input
-                id="up-confirm"
-                type="password"
-                value={pwdConfirm}
-                onChange={(e) => setPwdConfirm(e.target.value)}
-                placeholder="••••••••"
-                required
-              />
-            </div>
+            <PasswordInput
+              label="كلمة المرور الجديدة"
+              value={newPwd}
+              onChange={(e) => setNewPwd(e.target.value)}
+              placeholder="••••••••"
+              required
+            />
+            <PasswordInput
+              label="تأكيد كلمة المرور"
+              value={pwdConfirm}
+              onChange={(e) => setPwdConfirm(e.target.value)}
+              placeholder="••••••••"
+              required
+            />
             <p className="text-xs text-muted-foreground">8 أحرف على الأقل، حرف كبير، ورقم</p>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPwdTarget(null)} disabled={submitting}>

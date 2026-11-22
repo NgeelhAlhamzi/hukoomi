@@ -58,7 +58,6 @@ export function ServiceDetail() {
   const [services, setServices] = useState<ServiceDTO[]>([])
   const [offices, setOffices] = useState<OfficeDTO[]>([])
   const [loading, setLoading] = useState(true)
-  const [creating, setCreating] = useState(false)
   const [phoneDialog, setPhoneDialog] = useState(false)
 
   async function fetchData() {
@@ -85,27 +84,16 @@ export function ServiceDetail() {
   const onlineSteps = service ? SERVICE_STEPS[service.code]?.online || [] : []
   const inPersonSteps = service ? SERVICE_STEPS[service.code]?.inPerson || [] : []
 
-  async function createRequest(draft: boolean) {
+  const user = useAppStore((s) => s.user)
+  const requireAuth = useAppStore((s) => s.requireAuth)
+
+  function startRequest() {
     if (!service) return
-    setCreating(true)
-    try {
-      const res = await fetch('/api/citizen/requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serviceCode: service.code, city, draft }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل إنشاء الطلب')
-      toast({
-        title: draft ? 'تم حفظ المسودة' : 'تم إنشاء الطلب',
-        description: `رقم التتبع: ${data.trackingNumber}`,
-      })
-      selectRequest(data.id)
-    } catch (e) {
-      toast({ title: 'خطأ', description: (e as Error).message, variant: 'destructive' })
-    } finally {
-      setCreating(false)
+    if (!user) {
+      requireAuth('سجل دخول عشان تقدم طلبك')
+      return
     }
+    setCitizenView('service-form')
   }
 
   function copyAddress() {
@@ -353,20 +341,17 @@ export function ServiceDetail() {
           <Button
             type="button"
             size="lg"
-            className="h-11"
-            disabled={creating}
-            onClick={() => createRequest(false)}
+            className="h-12 text-base"
+            onClick={startRequest}
           >
-            {creating ? <Loader2 className="size-4 animate-spin" /> : null}
             ابدأ الطلب الآن
           </Button>
           <Button
             type="button"
             size="lg"
             variant="outline"
-            className="h-11 bg-white"
-            disabled={creating}
-            onClick={() => createRequest(true)}
+            className="h-12 text-base bg-white"
+            onClick={startRequest}
           >
             <Save className="size-4" /> احفظ كمسودة
           </Button>

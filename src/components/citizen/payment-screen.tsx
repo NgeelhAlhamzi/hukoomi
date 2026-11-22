@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppStore } from '@/store/use-app-store'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useToast } from '@/hooks/use-toast'
-import { ArrowRight, CreditCard, Banknote, Upload, Loader2, ImageIcon, CheckCircle2, Info } from 'lucide-react'
+import { ArrowRight, CreditCard, Banknote, Upload, Loader2, ImageIcon, CheckCircle2, Info, Phone } from 'lucide-react'
 
 type Method = 'cash' | 'hawala'
 
@@ -21,6 +21,23 @@ export function PaymentScreen() {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
+  const [hawalaPhone, setHawalaPhone] = useState<string>('يتم التأكيد من المكتب')
+
+  useEffect(() => {
+    let active = true
+    const run = async () => {
+      try {
+        const res = await fetch('/api/settings')
+        const data = await res.json()
+        if (!active) return
+        setHawalaPhone(data.settings?.hawala_phone || 'يتم التأكيد من المكتب')
+      } catch {
+        // silent
+      }
+    }
+    run()
+    return () => { active = false }
+  }, [])
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]
@@ -58,7 +75,7 @@ export function PaymentScreen() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'فشل رفع السند')
       toast({
-        title: 'تم رفع سند الدفع',
+        title: 'تم رفع سند الدفع ✓',
         description: 'بانتظار تأكيد الأدمن. سنشعرك فور التأكيد.',
       })
       setCitizenView('tracking')
@@ -66,6 +83,20 @@ export function PaymentScreen() {
       toast({ title: 'خطأ', description: (e as Error).message, variant: 'destructive' })
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  function copyHawalaPhone() {
+    if (hawalaPhone === 'يتم التأكيد من المكتب') {
+      toast({ title: 'الرقم غير مؤكد بعد', variant: 'destructive' })
+      return
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(hawalaPhone).then(() => {
+        toast({ title: 'تم نسخ الرقم ✓', description: hawalaPhone })
+      }).catch(() => {
+        toast({ title: 'تعذر النسخ', variant: 'destructive' })
+      })
     }
   }
 
@@ -78,9 +109,19 @@ export function PaymentScreen() {
       <div className="space-y-2">
         <h1 className="text-xl font-bold text-primary">تأكيد الدفع</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          ادفع عند الحضور للبصمة، أو حول على الكريمي جوالي (يحدد من الأدمن)، وارفع صورة السند هنا.
+          ادفع عند الحضور للبصمة، أو حول على الكريمي جوالي، وارفع صورة السند هنا.
         </p>
       </div>
+
+      {/* Hawala phone from admin settings */}
+      <Alert className="bg-accent/5 border-accent/40 text-primary">
+        <Phone className="size-4 text-accent" />
+        <AlertTitle className="text-primary">رقم الكريمي جوالي</AlertTitle>
+        <AlertDescription className="text-primary flex items-center justify-between gap-2">
+          <span className="font-mono font-bold">{hawalaPhone}</span>
+          <Button size="sm" variant="outline" onClick={copyHawalaPhone} className="h-8 text-xs">نسخ</Button>
+        </AlertDescription>
+      </Alert>
 
       <Alert className="bg-yellow-50 border-yellow-200 text-yellow-900">
         <Info className="size-4 text-yellow-600" />

@@ -17,7 +17,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescri
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
-import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft } from 'lucide-react'
+import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart } from 'lucide-react'
 
 function TypeTag({ type }: { type: ServiceDTO['type'] }) {
   if (type === 'online_full') {
@@ -30,6 +30,7 @@ export function CitizenHome() {
   const city = useAppStore((s) => s.city)
   const selectService = useAppStore((s) => s.selectService)
   const selectRequest = useAppStore((s) => s.selectRequest)
+  const setCitizenView = useAppStore((s) => s.setCitizenView)
   const { toast } = useToast()
 
   const [services, setServices] = useState<ServiceDTO[]>([])
@@ -363,6 +364,26 @@ export function CitizenHome() {
 
         {/* Office info boxes (Section 4 requirement) */}
         {cityOffices.length > 0 && <OfficeInfoBoxes />}
+      </section>
+
+      {/* About Shaghaf team */}
+      <section className="space-y-3">
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full h-auto py-4 justify-center bg-white border-primary/30 hover:border-accent hover:bg-accent/5 rounded-2xl"
+          onClick={() => setCitizenView('about')}
+        >
+          <span className="flex items-center gap-3">
+            <span className="flex items-center justify-center size-10 rounded-lg bg-accent/15">
+              <Heart className="size-5 text-accent" />
+            </span>
+            <span className="text-right">
+              <span className="block text-sm font-bold text-primary">من نحن - فريق شغف</span>
+              <span className="block text-xs text-muted-foreground">تعرف على الفريق وراء التطبيق</span>
+            </span>
+          </span>
+        </Button>
       </section>
 
       <Footer variant="default" />

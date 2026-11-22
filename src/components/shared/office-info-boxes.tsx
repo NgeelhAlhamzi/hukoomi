@@ -25,10 +25,10 @@ export function OfficeInfoBoxes({ confirmed }: { confirmed?: boolean }) {
       <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-3 flex items-start gap-2">
         <Database className="size-5 text-yellow-700 shrink-0 mt-0.5" />
         <div>
-          <p className="text-xs font-bold text-yellow-800">بيانات تجريبية للعرض</p>
+          <p className="text-xs font-bold text-yellow-800">العناوين والأرقام والأسعار</p>
           <p className="text-[11px] text-yellow-700 mt-0.5 leading-relaxed flex items-center gap-1">
             <Settings2 className="size-3" />
-            العناوين والأرقام والأسعار يتم تحديثها من المكاتب الرسمية قبل التسليم للعميل، والأدمن العام يقدر يعدّلها من لوحته بدون مبرمج
+            يتم تحديثها من المكاتب الرسمية، والأدمن العام يقدر يعدّلها من لوحته بدون مبرمج
           </p>
         </div>
       </div>

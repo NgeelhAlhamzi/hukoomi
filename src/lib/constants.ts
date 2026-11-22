@@ -1,6 +1,6 @@
 // Hukoomi constants - cities, roles, demo data
 
-export const CITIES = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز'] as const
+export const CITIES = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز', 'أبين'] as const
 export type City = (typeof CITIES)[number]
 
 export const ADMIN_ROLES = [
@@ -389,6 +389,57 @@ export const OFFICES_SEED = [
     notes: null,
     confirmed: false,
   },
+  // أبين
+  {
+    name: 'مكتب الأحوال المدنية والسجل المدني بمحافظة أبين - زنجبار',
+    city: 'أبين',
+    serviceCode: 'ID-CARD',
+    address: 'أبين - زنجبار',
+    phone: 'يتم التأكيد من المكتب',
+    manager: 'العقيد عبد الناصر غنان',
+    notes: 'تم تدشين السجل المدني الإلكتروني فيه، يصرف البطاقة الذكية وشهادات الميلاد والبطاقات العائلية، البطاقة تكون جاهزة خلال 5 أيام.',
+    confirmed: true,
+  },
+  {
+    name: 'مصلحة الهجرة والجوازات والجنسية - أبين (لودر / زنجبار)',
+    city: 'أبين',
+    serviceCode: 'PASSPORT',
+    address: 'أبين - لودر / زنجبار',
+    phone: 'يتم التأكيد من المكتب',
+    manager: null,
+    notes: 'يوجد فرع في لودر ويجري فتح فرع في زنجبار، يتم التأكيد من المكتب قبل الحضور.',
+    confirmed: false,
+  },
+  {
+    name: 'إدارة شرطة السير بمحافظة أبين',
+    city: 'أبين',
+    serviceCode: 'TRAFFIC',
+    address: 'أبين - زنجبار / جعار',
+    phone: 'يتم التأكيد من المكتب',
+    manager: null,
+    notes: null,
+    confirmed: false,
+  },
+  {
+    name: 'إدارة شرطة السير - رخص القيادة - أبين',
+    city: 'أبين',
+    serviceCode: 'LICENSE',
+    address: 'أبين - زنجبار / جعار',
+    phone: 'يتم التأكيد من المكتب',
+    manager: null,
+    notes: null,
+    confirmed: false,
+  },
+  {
+    name: 'السجل التجاري - أبين',
+    city: 'أبين',
+    serviceCode: 'BUSINESS',
+    address: 'يتم التأكيد من المكتب',
+    phone: 'يتم التأكيد من المكتب',
+    manager: null,
+    notes: null,
+    confirmed: false,
+  },
 ] as const
 
 // Demo users seed
@@ -416,3 +467,31 @@ export const DEMO_REQUESTS = [
 ] as const
 
 export const CURRENCY = 'ريال'
+
+// Quick login accounts (shown on login screen for fast demo access)
+export const QUICK_LOGIN_ACCOUNTS = [
+  { label: 'أدمن عام', phone: 'admin', password: 'Admin@2026', role: 'admin_general' },
+  { label: 'أدمن جوازات', phone: 'passport', password: 'Pass@2026', role: 'admin_passport' },
+  { label: 'أدمن أحوال', phone: 'idcard', password: 'Id@2026', role: 'admin_idcard' },
+  { label: 'أدمن مرور', phone: 'traffic', password: 'Traffic@2026', role: 'admin_traffic' },
+  { label: 'أدمن سجل تجاري', phone: 'business', password: 'Business@2026', role: 'admin_business' },
+  { label: 'مواطن', phone: '777123456', password: 'Najila@2026', role: 'citizen' },
+] as const
+
+// Shaghaf team members (Section 8 - من نحن)
+export const TEAM_MEMBERS = [
+  { name: 'ربا الصلاحي', email: 'ansjamansjam9@gmail.com', linkedin: 'https://www.linkedin.com/in/ruba-al-salahi-873847431' },
+  { name: 'نجيلة الحمزي', email: 'ngeelhmohamed1@hu.edu.ye', linkedin: 'https://www.linkedin.com/in/ngeelh-alhamzi-4845423a2' },
+  { name: 'مروه عبدالقاهر', email: 'marwaalkaher@gmail.com', linkedin: 'https://www.linkedin.com/in/marwah-abdulqaher' },
+  { name: 'اتراب احمد', email: 'aldubai.atrab@gmail.com', linkedin: 'https://www.linkedin.com/in/atrab-ahmed-ab783a295' },
+] as const
+
+// Setting keys managed by general admin
+export const SETTING_KEYS = {
+  HAWALA_PHONE: 'hawala_phone', // رقم الكريمي جوالي
+} as const
+
+export const DEFAULT_SETTINGS: Record<string, string> = {
+  hawala_phone: 'يتم التأكيد من المكتب',
+}
+

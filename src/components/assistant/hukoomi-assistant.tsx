@@ -8,11 +8,12 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { useAppStore } from '@/store/use-app-store'
 import { useToast } from '@/hooks/use-toast'
 import {
-  MessageCircle, X, Send, Mic, Volume2, VolumeX, Sparkles,
+  X, Send, Mic, Volume2, VolumeX, Sparkles, Bot, Plus, History, Trash2, ArrowRight,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type Msg = { role: 'assistant' | 'user'; content: string; id: number }
+type Msg = { role: 'assistant' | 'user'; content: string; id: string }
+type ChatSummary = { id: string; title: string; updatedAt: string; preview: string }
 
 const QUICK_BUTTONS = [
   { label: 'اشتي اقطع جواز', text: 'اشتي اقطع جواز' },
@@ -34,26 +35,35 @@ type SpeechRecognitionLike = {
   onend: (() => void) | null
 }
 
+const WELCOME_MSG = (name?: string) => ({
+  id: 'welcome',
+  role: 'assistant' as const,
+  content: name
+    ? `أهلاً ${name.split(' ')[0]}! أنا المساعد حكومي. اضغط على أحد الأزرار فوق أو اكتب طلبك. اقدر اساعدك في: جواز، بطاقة، رخصة، سجل تجاري، مخالفات.`
+    : 'أهلاً! أنا المساعد حكومي. سجل دخول عشان أقدر أساعدك بشكل كامل.',
+})
+
 export function HukoomiAssistant() {
   const user = useAppStore((s) => s.user)
+  const requireAuth = useAppStore((s) => s.requireAuth)
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState<Msg[]>([
-    {
-      id: 0,
-      role: 'assistant',
-      content: user ? `أهلاً ${user.name.split(' ')[0]}! أنا المساعد حكومي. اضغط على أحد الأزرار فوق أو اكتب طلبك. اقدر اساعدك في: جواز، بطاقة، رخصة، سجل تجاري، مخالفات.` : 'أهلاً! أنا المساعد حكومي.',
-    },
-  ])
+  const [messages, setMessages] = useState<Msg[]>([WELCOME_MSG(user?.name)])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [autoSpeak, setAutoSpeak] = useState(false)
   const [listening, setListening] = useState(false)
   const [voiceSupported, setVoiceSupported] = useState(true)
 
+  // chat session state
+  const [chatId, setChatId] = useState<string | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
+  const [chats, setChats] = useState<ChatSummary[]>([])
+  const [loadingChats, setLoadingChats] = useState(false)
+
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  const msgIdRef = useRef(1)
+  const msgIdRef = useRef(0)
 
   // Detect support
   useEffect(() => {
@@ -80,7 +90,6 @@ export function HukoomiAssistant() {
       utter.lang = 'ar-SA'
       utter.rate = 0.95
       utter.pitch = 1
-      // try to find an arabic voice
       const voices = window.speechSynthesis.getVoices()
       const arVoice = voices.find((v) => v.lang.startsWith('ar'))
       if (arVoice) utter.voice = arVoice
@@ -99,7 +108,14 @@ export function HukoomiAssistant() {
   const send = useCallback(async (text: string) => {
     const trimmed = text.trim()
     if (!trimmed || loading) return
-    const userMsg: Msg = { id: msgIdRef.current++, role: 'user', content: trimmed }
+
+    // Require auth - guest must login to chat (so chats persist)
+    if (!user) {
+      requireAuth('سجل دخول عشان تستخدم المساعد')
+      return
+    }
+
+    const userMsg: Msg = { id: `u${msgIdRef.current++}`, role: 'user', content: trimmed }
     const newHistory = [...messages, userMsg]
     setMessages(newHistory)
     setInput('')
@@ -110,17 +126,19 @@ export function HukoomiAssistant() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: trimmed,
+          chatId,
           history: newHistory.slice(-8).map((m) => ({ role: m.role, content: m.content })),
         }),
       })
       const data = await res.json()
       const reply = data.reply || 'عذراً، ما قدرت أفهم. اكتب طلبك مرة ثانية.'
-      const aMsg: Msg = { id: msgIdRef.current++, role: 'assistant', content: reply }
+      if (data.chatId && data.chatId !== chatId) setChatId(data.chatId)
+      const aMsg: Msg = { id: `a${msgIdRef.current++}`, role: 'assistant', content: reply }
       setMessages((prev) => [...prev, aMsg])
       if (autoSpeak) speak(reply)
     } catch {
       const aMsg: Msg = {
-        id: msgIdRef.current++,
+        id: `a${msgIdRef.current++}`,
         role: 'assistant',
         content: 'صار خطأ بسيط، حاول مرة ثانية. الكتابة شغالة.',
       }
@@ -128,7 +146,7 @@ export function HukoomiAssistant() {
     } finally {
       setLoading(false)
     }
-  }, [messages, loading, autoSpeak, speak])
+  }, [messages, loading, autoSpeak, speak, user, requireAuth, chatId])
 
   // SpeechRecognition
   const toggleMic = useCallback(() => {
@@ -156,7 +174,6 @@ export function HukoomiAssistant() {
         const transcript = e.results[0][0].transcript
         setInput(transcript)
         setListening(false)
-        // auto-send after recognition
         setTimeout(() => send(transcript), 200)
       }
       rec.onerror = () => {
@@ -173,19 +190,87 @@ export function HukoomiAssistant() {
     }
   }, [listening, send, toast])
 
-  if (!user) return null
+  // Load chat history list
+  const loadChats = useCallback(async () => {
+    if (!user) return
+    setLoadingChats(true)
+    try {
+      const res = await fetch('/api/assistant/chats')
+      const data = await res.json()
+      setChats(data.chats || [])
+    } catch {
+      // silent
+    } finally {
+      setLoadingChats(false)
+    }
+  }, [user])
+
+  // Open a past chat
+  const openChat = useCallback(async (id: string) => {
+    try {
+      const res = await fetch(`/api/assistant/chat?chatId=${id}`)
+      const data = await res.json()
+      if (data.chat) {
+        setChatId(data.chat.id)
+        setMessages(data.chat.messages.map((m: { id: string; role: string; content: string }) => ({
+          id: m.id, role: m.role as 'assistant' | 'user', content: m.content,
+        })))
+        setShowHistory(false)
+      }
+    } catch {
+      toast({ title: 'تعذر فتح المحادثة', variant: 'destructive' })
+    }
+  }, [toast])
+
+  // Start new chat
+  const newChat = useCallback(() => {
+    setChatId(null)
+    setMessages([WELCOME_MSG(user?.name)])
+    setShowHistory(false)
+  }, [user])
+
+  // Delete current chat
+  const deleteCurrentChat = useCallback(async () => {
+    if (!chatId) {
+      newChat()
+      return
+    }
+    if (!confirm('متأكد من مسح هذه المحادثة؟ راح تنحذف نهائياً.')) return
+    try {
+      await fetch(`/api/assistant/chat?chatId=${chatId}`, { method: 'DELETE' })
+      toast({ title: 'تم مسح المحادثة ✓' })
+      newChat()
+    } catch {
+      toast({ title: 'تعذر المسح', variant: 'destructive' })
+    }
+  }, [chatId, newChat, toast])
+
+  if (!user) {
+    // Guest: show button that requires auth
+    return (
+      <button
+        onClick={() => requireAuth('سجل دخول عشان تستخدم المساعد الذكي')}
+        className="fixed bottom-24 left-4 z-40 size-16 rounded-full bg-primary text-primary-foreground shadow-xl hukoomi-pulse hover:scale-105 transition flex flex-col items-center justify-center"
+        aria-label="افتح المساعد حكومي"
+      >
+        <Bot className="size-6 text-accent" />
+        <span className="text-[10px] font-bold text-accent leading-none mt-0.5">AI</span>
+      </button>
+    )
+  }
 
   return (
     <>
-      {/* Floating button */}
+      {/* Floating button - circular green with robot + AI gold */}
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 left-4 z-40 bg-primary text-primary-foreground rounded-full shadow-xl hukoomi-pulse hover:scale-105 transition px-5 h-14 flex items-center gap-2 font-bold text-white"
+          className="fixed bottom-24 left-4 z-40 size-16 rounded-full bg-primary text-primary-foreground shadow-xl hukoomi-pulse hover:scale-105 transition flex flex-col items-center justify-center"
           aria-label="افتح المساعد حكومي"
         >
-          <Sparkles className="size-5 text-accent" />
-          <span>حكومي ؟</span>
+          <Bot className="size-6 text-accent" />
+          <span className="text-[10px] font-bold text-accent leading-none mt-0.5">AI</span>
+          <span className="text-[9px] text-primary-foreground/80 leading-none mt-0.5">حكومي</span>
         </button>
       )}
 
@@ -197,16 +282,19 @@ export function HukoomiAssistant() {
             <div className="flex items-center gap-2">
               <Avatar className="size-9 border-2 border-accent">
                 <AvatarFallback className="bg-accent text-primary font-bold">
-                  <Sparkles className="size-4" />
+                  <Bot className="size-4" />
                 </AvatarFallback>
               </Avatar>
               <div>
-                <div className="font-bold leading-tight">المساعد حكومي</div>
+                <div className="font-bold leading-tight flex items-center gap-1">
+                  المساعد حكومي
+                  <span className="text-[9px] bg-accent text-primary px-1.5 py-0.5 rounded">AI</span>
+                </div>
                 <div className="text-xs text-accent">مساعدك في الخدمات الحكومية</div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 text-xs">
                 <Volume2 className="size-3.5 text-accent" />
                 <Switch
                   checked={autoSpeak}
@@ -228,10 +316,48 @@ export function HukoomiAssistant() {
             </div>
           </div>
 
+          {/* Chat control bar: new / history / clear */}
+          <div className="bg-primary-foreground/5 border-b border-border px-2 py-1.5 flex items-center gap-1">
+            <Button size="sm" variant="ghost" onClick={newChat} className="h-8 text-xs gap-1 text-primary">
+              <Plus className="size-3.5" /> محادثة جديدة
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => { setShowHistory((v) => !v); if (!showHistory) loadChats() }} className="h-8 text-xs gap-1 text-primary">
+              <History className="size-3.5" /> محادثاتي السابقة
+            </Button>
+            <Button size="sm" variant="ghost" onClick={deleteCurrentChat} className="h-8 text-xs gap-1 text-destructive mr-auto">
+              <Trash2 className="size-3.5" /> مسح
+            </Button>
+          </div>
+
           {/* Voice not supported notice */}
           {!voiceSupported && (
             <div className="bg-yellow-50 border-b border-yellow-200 px-3 py-2 text-xs text-yellow-800 text-center">
               متصفحك لا يدعم الصوت، يمكنك استخدام الكتابة
+            </div>
+          )}
+
+          {/* History panel */}
+          {showHistory && (
+            <div className="border-b border-border bg-white max-h-[40%] overflow-y-auto scroll-area">
+              {loadingChats ? (
+                <div className="p-4 text-center text-sm text-muted-foreground">جاري التحميل...</div>
+              ) : chats.length === 0 ? (
+                <div className="p-4 text-center text-sm text-muted-foreground">لا توجد محادثات سابقة</div>
+              ) : (
+                chats.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => openChat(c.id)}
+                    className="w-full text-right p-3 border-b border-border hover:bg-secondary transition flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-sm text-primary truncate">{c.title || 'محادثة'}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">{c.preview || '—'}</div>
+                    </div>
+                    <ArrowRight className="size-4 text-accent shrink-0" />
+                  </button>
+                ))
+              )}
             </div>
           )}
 
@@ -255,7 +381,7 @@ export function HukoomiAssistant() {
                     )}
                   >
                     <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
-                    {m.role === 'assistant' && (
+                    {m.role === 'assistant' && m.id !== 'welcome' && (
                       <button
                         onClick={() => speak(m.content)}
                         className="absolute -bottom-2 -left-2 size-7 rounded-full bg-accent text-primary shadow flex items-center justify-center hover:scale-110 transition"
@@ -328,7 +454,7 @@ export function HukoomiAssistant() {
               className="size-10 shrink-0 bg-primary"
               aria-label="إرسال"
             >
-              {loading ? <MessageCircle className="size-4 animate-pulse" /> : <Send className="size-4" />}
+              {loading ? <Sparkles className="size-4 animate-pulse" /> : <Send className="size-4" />}
             </Button>
             <Button
               size="icon"

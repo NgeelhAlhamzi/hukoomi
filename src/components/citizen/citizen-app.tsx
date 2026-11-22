@@ -9,8 +9,10 @@ import { CitizenWallet } from '@/components/citizen/citizen-wallet'
 import { CitizenProfile } from '@/components/citizen/citizen-profile'
 import { CitizenNotifications } from '@/components/citizen/citizen-notifications'
 import { ServiceDetail } from '@/components/citizen/service-detail'
+import { ServiceForm } from '@/components/citizen/service-form'
 import { RequestTracking } from '@/components/citizen/request-tracking'
 import { PaymentScreen } from '@/components/citizen/payment-screen'
+import { AboutPage } from '@/components/citizen/about-page'
 
 const NAV_VIEWS = ['home', 'requests', 'wallet', 'profile'] as const
 
@@ -28,9 +30,11 @@ export function CitizenApp() {
         {citizenView === 'wallet' && <CitizenWallet />}
         {citizenView === 'profile' && <CitizenProfile />}
         {citizenView === 'service-detail' && <ServiceDetail />}
+        {citizenView === 'service-form' && <ServiceForm />}
         {citizenView === 'tracking' && <RequestTracking />}
         {citizenView === 'payment' && <PaymentScreen />}
         {citizenView === 'notifications' && <CitizenNotifications />}
+        {citizenView === 'about' && <AboutPage />}
         {citizenView === 'office' && <CitizenHome />}
       </main>
       {showBottomNav && <BottomNav />}

@@ -35,6 +35,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
+import { PasswordInput } from '@/components/shared/password-input'
 import { CITIES, ROLE_LABELS } from '@/lib/constants'
 import {
   Pencil, KeyRound, Bell, LogOut, Trash2, Lock, Phone, MapPin, User as UserIcon,
@@ -395,36 +396,21 @@ export function CitizenProfile() {
             <DialogDescription>أدخل كلمة المرور القديمة والجديدة. الحد الأدنى 8 أحرف.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="oldpwd">كلمة المرور القديمة</Label>
-              <Input
-                id="oldpwd"
-                type="password"
-                value={oldPwd}
-                onChange={(e) => setOldPwd(e.target.value)}
-                className="h-11"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="newpwd">كلمة المرور الجديدة</Label>
-              <Input
-                id="newpwd"
-                type="password"
-                value={newPwd}
-                onChange={(e) => setNewPwd(e.target.value)}
-                className="h-11"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="confirmpwd">تأكيد كلمة المرور</Label>
-              <Input
-                id="confirmpwd"
-                type="password"
-                value={confirmPwd}
-                onChange={(e) => setConfirmPwd(e.target.value)}
-                className="h-11"
-              />
-            </div>
+            <PasswordInput
+              label="كلمة المرور القديمة"
+              value={oldPwd}
+              onChange={(e) => setOldPwd(e.target.value)}
+            />
+            <PasswordInput
+              label="كلمة المرور الجديدة"
+              value={newPwd}
+              onChange={(e) => setNewPwd(e.target.value)}
+            />
+            <PasswordInput
+              label="تأكيد كلمة المرور"
+              value={confirmPwd}
+              onChange={(e) => setConfirmPwd(e.target.value)}
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPwdOpen(false)} disabled={pwdSaving}>إلغاء</Button>
