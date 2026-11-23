@@ -7,6 +7,8 @@ import { CitizenApp } from '@/components/citizen/citizen-app'
 import { AdminApp } from '@/components/admin/admin-app'
 import { HukoomiAssistant } from '@/components/assistant/hukoomi-assistant'
 import { AuthRequiredDialog } from '@/components/shared/auth-required-dialog'
+import { SplashScreen } from '@/components/shared/splash-screen'
+import { PendingApprovalScreen } from '@/components/citizen/pending-approval-screen'
 import { Loader2 } from 'lucide-react'
 
 export default function Home() {
@@ -14,6 +16,10 @@ export default function Home() {
   const loading = useAppStore((s) => s.loading)
   const setUser = useAppStore((s) => s.setUser)
   const setLoading = useAppStore((s) => s.setLoading)
+  const splashDone = useAppStore((s) => s.splashDone)
+  const pendingApproval = useAppStore((s) => s.pendingApproval)
+  const setPendingApproval = useAppStore((s) => s.setPendingApproval)
+  const setRejected = useAppStore((s) => s.setRejected)
 
   useEffect(() => {
     let active = true
@@ -21,7 +27,16 @@ export default function Home() {
       try {
         const res = await fetch('/api/auth/me', { cache: 'no-store' })
         const data = await res.json()
-        if (active) setUser(data.user || null)
+        if (!active) return
+        if (data.pendingApproval) {
+          setPendingApproval(true)
+          return
+        }
+        if (data.rejected) {
+          setRejected(true)
+          return
+        }
+        setUser(data.user || null)
       } catch {
         if (active) setUser(null)
       } finally {
@@ -30,7 +45,12 @@ export default function Home() {
     }
     loadMe()
     return () => { active = false }
-  }, [setUser, setLoading])
+  }, [setUser, setLoading, setPendingApproval, setRejected])
+
+  // Splash screen shown on first app open (2s timer handled inside SplashScreen)
+  if (!splashDone) {
+    return <SplashScreen />
+  }
 
   if (loading) {
     return (
@@ -43,6 +63,11 @@ export default function Home() {
         </div>
       </div>
     )
+  }
+
+  // Pending approval: show waiting screen instead of citizen/admin apps
+  if (pendingApproval) {
+    return <PendingApprovalScreen />
   }
 
   // Logged-in admin -> admin app

@@ -118,6 +118,10 @@ export const SERVICE_STEPS: Record<string, { online: string[]; inPerson: string[
     online: ['أدخل رقم اللوحة', 'استعرض المخالفات', 'ادفع أو اعترض'],
     inPerson: [],
   },
+  'TAX': {
+    online: ['عبي الاستمارة', 'ارفع المستندات', 'سدد الضرائب'],
+    inPerson: [],
+  },
 }
 
 export const TRACKING_PREFIX: Record<string, string> = {
@@ -126,4 +130,5 @@ export const TRACKING_PREFIX: Record<string, string> = {
   'LICENSE': 'LICN',
   'BUSINESS': 'BUSN',
   'TRAFFIC': 'TRAF',
+  'TAX': 'TAX',
 }

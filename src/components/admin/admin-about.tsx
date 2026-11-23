@@ -2,7 +2,7 @@
 
 import { TEAM_MEMBERS } from '@/lib/constants'
 import { Card, CardContent } from '@/components/ui/card'
-import { Mail, Linkedin, Heart, Eye, Target, Zap, LineChart, MessageSquareHeart } from 'lucide-react'
+import { Mail, Linkedin, Heart, Eye, Target, Zap, LineChart, MessageSquareHeart, Map } from 'lucide-react'
 
 const FIRST_LETTER: Record<string, string> = {
   'ربا الصلاحي': 'ر',
@@ -125,11 +125,38 @@ export function AdminAbout() {
         </div>
       </section>
 
+      {/* Yemeni identity */}
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-primary flex items-center gap-2">
+          <Map className="size-5 text-accent" /> هويتنا يمنية
+        </h2>
+        <Card className="rounded-2xl border-accent/30 bg-accent/5">
+          <CardContent className="p-5">
+            <p className="text-sm leading-relaxed text-primary text-center">
+              مستوحاة من صنعاء القديمة، وقهوة البن اليمني، وسقطرى، وجنبية اليمن، وكرم أهل اليمن.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Contact us */}
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-primary flex items-center gap-2">
+          <MessageSquareHeart className="size-5 text-accent" /> تواصل معنا
+        </h2>
+        <Card className="rounded-2xl shadow-sm border-border">
+          <CardContent className="p-5 text-center">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              لأي ملاحظة أو اقتراح، تواصل مع فريق شغف
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
       <div className="text-center pt-4 pb-2">
         <p className="text-sm font-bold text-primary">
-          صُنع بحب في اليمن ❤️‍🔥 - فريق شغف 2026
+          إعداد فريق شغف بالتعاون مع هاكثون شراع التابع لمركز EMC
         </p>
-        <p className="text-xs text-muted-foreground mt-1">بالتعاون مع هاكثون شرع - EMC</p>
       </div>
     </div>
   )

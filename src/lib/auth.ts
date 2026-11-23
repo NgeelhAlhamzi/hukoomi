@@ -81,6 +81,27 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
   }
 }
 
+// Like getCurrentUser but returns the user even if pending/rejected,
+// so login can surface the right error message.
+export async function getCurrentUserRaw(): Promise<(SafeUser & { status: string }) | null> {
+  const token = await getSessionCookie()
+  if (!token) return null
+  const userId = parseToken(token)
+  if (!userId) return null
+  const user = await db.user.findUnique({ where: { id: userId } })
+  if (!user) return null
+  return {
+    id: user.id,
+    name: user.name,
+    phone: user.phone,
+    idNumber: user.idNumber,
+    city: user.city,
+    role: user.role,
+    status: user.status,
+    notificationsEnabled: user.notificationsEnabled,
+  }
+}
+
 export async function requireUser(): Promise<SafeUser> {
   const u = await getCurrentUser()
   if (!u) throw new Error('UNAUTHORIZED')

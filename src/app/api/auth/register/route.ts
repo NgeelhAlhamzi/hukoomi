@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { hashPassword, verifyPassword, generateToken, setSessionCookie, validatePassword } from '@/lib/auth'
+import { hashPassword, generateToken, setSessionCookie, validatePassword } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
 
 export const runtime = 'nodejs'
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     const pwdErr = validatePassword(password)
     if (pwdErr) return jsonError(pwdErr)
 
-    const validCities = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز']
+    const validCities = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز', 'أبين']
     if (!validCities.includes(city)) return jsonError('اختر محافظة صحيحة')
 
     // Unique phone check
@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
       return jsonError('هذا الرقم مسجل مسبقاً، سجل دخول أو استخدم رقم ثاني', 409)
     }
 
+    // New citizens go to approval queue (Section 5) - status pending_approval
     const user = await db.user.create({
       data: {
         name: name.trim(),
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
         city,
         role: 'citizen',
         passwordHash: hashPassword(password),
-        status: 'active',
+        status: 'pending_approval',
         notificationsEnabled: true,
       },
     })
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
     const token = generateToken(user.id)
     await setSessionCookie(token)
     await db.activityLog.create({
-      data: { userId: user.id, action: 'register', details: 'تسجيل مواطن جديد' },
+      data: { userId: user.id, action: 'register', details: 'تسجيل مواطن جديد - بانتظار الموافقة' },
     })
 
     return json({

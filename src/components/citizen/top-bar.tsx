@@ -6,7 +6,7 @@ import { CitySelector } from '@/components/shared/city-selector'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
-import { Bell, LogOut, LogIn } from 'lucide-react'
+import { Bell, LogOut, LogIn, User } from 'lucide-react'
 
 function getInitials(name: string): string {
   if (!name) return 'ز'
@@ -54,19 +54,27 @@ export function TopBar() {
     toast({ title: 'تم تسجيل الخروج', description: 'نراك قريباً' })
   }
 
-  const firstName = user?.name ? user.name.split(/\s+/)[0] : 'زائر'
+  const firstName = user?.name ? user.name.split(/\s+/)[0] : ''
 
   return (
     <header className="sticky top-0 z-40 bg-primary text-primary-foreground shadow-md">
       <div className="mx-auto max-w-5xl px-4 py-3 flex items-center gap-3">
         <Avatar className="size-10 border-2 border-accent">
           <AvatarFallback className="bg-accent text-primary font-bold">
-            {getInitials(user?.name || 'زائر')}
+            {isGuest ? (
+              <User className="size-5" />
+            ) : (
+              getInitials(user?.name || '')
+            )}
           </AvatarFallback>
         </Avatar>
         <div className="flex-1 min-w-0">
-          <p className="text-xs opacity-80 leading-tight">{isGuest ? 'مرحباً بك زائر،' : 'مرحباً بك،'}</p>
-          <p className="text-sm font-bold leading-tight truncate">{firstName}</p>
+          <p className="text-xs opacity-80 leading-tight">
+            {isGuest ? 'مرحباً بك في حكومي' : 'مرحباً بك،'}
+          </p>
+          <p className="text-sm font-bold leading-tight truncate">
+            {isGuest ? 'ابدأ الخدمة' : firstName}
+          </p>
         </div>
 
         {!isGuest && (

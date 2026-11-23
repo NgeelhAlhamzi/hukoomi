@@ -2,7 +2,7 @@
 
 import { useAppStore, type CitizenView } from '@/store/use-app-store'
 import { cn } from '@/lib/utils'
-import { Home, FileText, Wallet, User } from 'lucide-react'
+import { Home, FileText, Wallet, User, MessageSquareWarning } from 'lucide-react'
 
 type NavItem = {
   view: CitizenView
@@ -14,6 +14,7 @@ type NavItem = {
 const ITEMS: NavItem[] = [
   { view: 'home', label: 'الرئيسية', icon: Home, requiresAuth: false },
   { view: 'requests', label: 'طلباتي', icon: FileText, requiresAuth: true },
+  { view: 'complaints', label: 'شكاوي', icon: MessageSquareWarning, requiresAuth: true },
   { view: 'wallet', label: 'محفظتي', icon: Wallet, requiresAuth: true },
   { view: 'profile', label: 'حسابي', icon: User, requiresAuth: true },
 ]
@@ -29,7 +30,7 @@ export function BottomNav() {
       className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-border shadow-[0_-2px_10px_rgba(0,0,0,0.04)] pb-[env(safe-area-inset-bottom)]"
       aria-label="التنقل الرئيسي"
     >
-      <div className="mx-auto max-w-5xl grid grid-cols-4">
+      <div className="mx-auto max-w-5xl grid grid-cols-5">
         {ITEMS.map((item) => {
           const Icon = item.icon
           const active = citizenView === item.view

@@ -25,6 +25,9 @@ import { ActivityLog } from '@/components/admin/activity-log'
 import { AdminSettings } from '@/components/admin/admin-settings'
 import { AdminAbout } from '@/components/admin/admin-about'
 import { ChangePasswordDialog } from '@/components/admin/change-password-dialog'
+import { WaitlistPanel } from '@/components/admin/waitlist-panel'
+import { ComplaintsPanel } from '@/components/admin/complaints-panel'
+import { VotesPanel } from '@/components/admin/votes-panel'
 import {
   LayoutDashboard,
   FileText,
@@ -36,6 +39,9 @@ import {
   KeyRound,
   Menu,
   Shield,
+  UserCheck,
+  Inbox,
+  ThumbsUp,
 } from 'lucide-react'
 
 type NavItem = {
@@ -47,6 +53,9 @@ type NavItem = {
 const GENERAL_NAV: NavItem[] = [
   { view: 'dashboard', label: 'لوحة التحكم', icon: LayoutDashboard },
   { view: 'requests', label: 'الطلبات', icon: FileText },
+  { view: 'waitlist', label: 'قائمة الانتظار', icon: UserCheck },
+  { view: 'complaints', label: 'الشكاوى والاقتراحات', icon: Inbox },
+  { view: 'votes', label: 'التصويت', icon: ThumbsUp },
   { view: 'users', label: 'إدارة المستخدمين', icon: Users },
   { view: 'offices', label: 'إدارة المكاتب', icon: Building2 },
   { view: 'services', label: 'إدارة الخدمات', icon: Settings },
@@ -103,6 +112,9 @@ export function AdminApp() {
       )
     }
     if (adminView === 'users' && isGeneral) return <UserManagement />
+    if (adminView === 'waitlist' && isGeneral) return <WaitlistPanel />
+    if (adminView === 'complaints' && isGeneral) return <ComplaintsPanel />
+    if (adminView === 'votes' && isGeneral) return <VotesPanel />
     if (adminView === 'offices' && isGeneral) return <OfficeManagement />
     if (adminView === 'services' && isGeneral) return <ServiceManagement />
     if (adminView === 'settings' && isGeneral) return <AdminSettings />

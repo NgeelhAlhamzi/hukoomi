@@ -11,9 +11,10 @@ export async function seedDatabase() {
   const existingAdmin = await db.user.findFirst({ where: { role: { startsWith: 'admin_' } } })
   if (existingAdmin) {
     seeded = true
-    // Even on existing DB, ensure settings + missing offices exist (e.g. newly added Abyan)
+    // Even on existing DB, ensure settings + missing offices/services exist
     await ensureSettings()
     await ensureMissingOffices()
+    await ensureMissingServices()
     return
   }
 
@@ -205,6 +206,35 @@ async function ensureMissingOffices() {
             manager: o.manager ?? null,
             notes: o.notes ?? null,
             confirmed: o.confirmed,
+          },
+        })
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+// Add services that are missing (e.g. newly added TAX service)
+async function ensureMissingServices() {
+  try {
+    for (const s of SERVICES_SEED) {
+      const exists = await db.service.findUnique({ where: { code: s.code } })
+      if (!exists) {
+        await db.service.create({
+          data: {
+            code: s.code,
+            name: s.name,
+            type: s.type,
+            duration: s.duration,
+            validity: s.validity ?? null,
+            price: s.price,
+            requiresOfficeVisit: s.requiresOfficeVisit,
+            documents: JSON.stringify(s.documents),
+            features: JSON.stringify(s.features),
+            notes: s.notes ?? null,
+            iconName: s.iconName,
+            adminRole: s.adminRole,
           },
         })
       }

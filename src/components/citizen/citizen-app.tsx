@@ -13,6 +13,7 @@ import { ServiceForm } from '@/components/citizen/service-form'
 import { RequestTracking } from '@/components/citizen/request-tracking'
 import { PaymentScreen } from '@/components/citizen/payment-screen'
 import { AboutPage } from '@/components/citizen/about-page'
+import { ComplaintsPage } from '@/components/citizen/complaints-page'
 
 const NAV_VIEWS = ['home', 'requests', 'wallet', 'profile'] as const
 
@@ -35,6 +36,7 @@ export function CitizenApp() {
         {citizenView === 'payment' && <PaymentScreen />}
         {citizenView === 'notifications' && <CitizenNotifications />}
         {citizenView === 'about' && <AboutPage />}
+        {citizenView === 'complaints' && <ComplaintsPage />}
         {citizenView === 'office' && <CitizenHome />}
       </main>
       {showBottomNav && <BottomNav />}

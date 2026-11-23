@@ -21,7 +21,14 @@ export async function POST(req: NextRequest) {
       await recordLoginAttempt(phone, false)
       return jsonError('رقم الجوال أو كلمة المرور غير صحيحة', 401)
     }
-    if (user.status !== 'active') {
+    // Approval-queue states (Section 5)
+    if (user.status === 'pending_approval') {
+      return jsonError('حسابك في قائمة الانتظار، بانتظار موافقة الأدمن العام', 403)
+    }
+    if (user.status === 'rejected') {
+      return jsonError('حسابك مرفوض، تواصل مع الأدمن', 403)
+    }
+    if (user.status === 'suspended') {
       return jsonError('هذا الحساب موقوف. تواصل مع الإدارة', 403)
     }
 

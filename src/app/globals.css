@@ -190,3 +190,83 @@
   .print-receipt, .print-receipt * { visibility: visible; }
   .print-receipt { position: absolute; inset: 0; padding: 24px; }
 }
+
+/* ============================
+   Yemeni geometric pattern (zellige-inspired)
+   Subtle gold diamonds/stars on dark green - low opacity
+   ============================ */
+.yemen-pattern {
+  background-color: #0B3D2E;
+  background-image:
+    /* 8-pointed star outline (diamond grid) */
+    repeating-linear-gradient(
+      45deg,
+      rgba(212, 175, 55, 0.06) 0,
+      rgba(212, 175, 55, 0.06) 1px,
+      transparent 1px,
+      transparent 14px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(212, 175, 55, 0.06) 0,
+      rgba(212, 175, 55, 0.06) 1px,
+      transparent 1px,
+      transparent 14px
+    ),
+    /* Larger diamond cross-hatch for zellige feel */
+    repeating-linear-gradient(
+      90deg,
+      rgba(212, 175, 55, 0.05) 0,
+      rgba(212, 175, 55, 0.05) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(212, 175, 55, 0.05) 0,
+      rgba(212, 175, 55, 0.05) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    /* Radial gold dots for sparkle */
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(212, 175, 55, 0.08) 0,
+      rgba(212, 175, 55, 0.08) 1.5px,
+      transparent 1.5px
+    );
+  background-size: 14px 14px, 14px 14px, 28px 28px, 28px 28px, 28px 28px;
+  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
+}
+
+/* Splash logo pulse (gentle breathing effect) */
+@keyframes hukoomi-splash-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+    text-shadow: 0 0 18px rgba(212, 175, 55, 0.35);
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.95;
+    text-shadow: 0 0 28px rgba(212, 175, 55, 0.55);
+  }
+}
+.splash-logo-pulse {
+  animation: hukoomi-splash-pulse 2s ease-in-out infinite;
+}
+
+/* Splash content entrance */
+@keyframes splash-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.splash-fade-up {
+  animation: splash-fade-up 0.6s ease-out both;
+}

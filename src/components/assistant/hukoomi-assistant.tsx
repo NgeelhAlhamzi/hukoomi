@@ -20,6 +20,8 @@ const QUICK_BUTTONS = [
   { label: 'اشتي بطاقة', text: 'اشتي بطاقة' },
   { label: 'اشتي افتح محل', text: 'اشتي افتح محل' },
   { label: 'عندي مخالفة', text: 'عندي مخالفة' },
+  { label: 'اشتي اسدد ضرايب', text: 'اشتي اسدد ضرايب' },
+  { label: 'عندي شكوى', text: 'عندي شكوى' },
 ]
 
 // SpeechRecognition type augmentation

@@ -98,6 +98,21 @@ const FORM_DEFS: Record<string, ServiceFormDef> = {
     requestTypes: ['استعلام عن المخالفات', 'دفع المخالفة', 'اعتراض على مخالفة'],
     fileFields: [],
   },
+  TAX: {
+    textFields: [
+      { key: 'shopName', label: 'اسم المحل / الشركة', required: true, placeholder: 'مثال: محل البركة' },
+      { key: 'activityType', label: 'نوع النشاط', required: true, placeholder: 'مثال: بقالة' },
+      { key: 'commercialRecord', label: 'رقم السجل التجاري', required: true, placeholder: 'مثال: 12345' },
+      { key: 'taxFileNumber', label: 'رقم الملف الضريبي', required: true, placeholder: 'مثال: 67890' },
+      { key: 'city', label: 'المدينة', required: true, readonly: true },
+      { key: 'amount', label: 'المبلغ - يتم التأكيد من المكتب', required: false, placeholder: 'يتم التأكيد من المكتب', readonly: true },
+    ],
+    requestTypes: ['سداد ضرائب', 'تجديد سجل'],
+    fileFields: [
+      { key: 'commercialRecordImage', label: 'صورة السجل التجاري', required: true },
+      { key: 'idCardImage', label: 'صورة البطاقة', required: true },
+    ],
+  },
 }
 
 function FileUploadField({

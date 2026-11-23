@@ -7,6 +7,7 @@ import { SERVICE_STEPS } from '@/lib/types'
 import { ServiceIcon } from '@/components/shared/service-icon'
 import { OfficeInfoBoxes } from '@/components/shared/office-info-boxes'
 import { Footer } from '@/components/layout/footer'
+import { VotingSection } from '@/components/citizen/voting-section'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
@@ -17,7 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescri
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
-import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart } from 'lucide-react'
+import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart, MessageSquareWarning } from 'lucide-react'
 
 function TypeTag({ type }: { type: ServiceDTO['type'] }) {
   if (type === 'online_full') {
@@ -252,6 +253,23 @@ export function CitizenHome() {
               </div>
             </SheetContent>
           </Sheet>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
+            onClick={() => setCitizenView('complaints')}
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
+                <MessageSquareWarning className="size-5 text-primary" />
+              </span>
+              <span className="text-right">
+                <span className="block text-sm font-bold text-primary">قدّم شكوى أو اقتراح</span>
+                <span className="block text-xs text-muted-foreground">صوتك يوصلنا بكل سرية</span>
+              </span>
+            </span>
+          </Button>
         </div>
       </section>
 
@@ -365,6 +383,9 @@ export function CitizenHome() {
         {/* Office info boxes (Section 4 requirement) */}
         {cityOffices.length > 0 && <OfficeInfoBoxes />}
       </section>
+
+      {/* Voting section (Section 13) */}
+      <VotingSection />
 
       {/* About Shaghaf team */}
       <section className="space-y-3">

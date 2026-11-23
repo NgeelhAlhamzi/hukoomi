@@ -29,6 +29,14 @@ export const STATUS_LABELS: Record<string, string> = {
   rejected: 'مرفوض',
 }
 
+// User account status labels (incl. approval queue states)
+export const USER_STATUS_LABELS: Record<string, string> = {
+  active: 'نشط',
+  suspended: 'موقوف',
+  pending_approval: 'بانتظار الموافقة',
+  rejected: 'مرفوض',
+}
+
 export const STATUS_COLORS: Record<string, string> = {
   reviewing: 'bg-yellow-100 text-yellow-800 border-yellow-300',
   pending_fingerprint: 'bg-orange-100 text-orange-800 border-orange-300',
@@ -109,6 +117,20 @@ export const SERVICES_SEED = [
     notes: null,
     iconName: 'ShieldAlert',
     adminRole: 'admin_traffic',
+  },
+  {
+    code: 'TAX',
+    name: 'سداد الضرائب',
+    type: 'online_full',
+    duration: 'فوري',
+    validity: null,
+    price: 'يتم التأكيد من المكتب',
+    requiresOfficeVisit: false,
+    documents: ['البطاقة الشخصية', 'السجل التجاري', 'رقم الملف الضريبي'],
+    features: ['سداد ضرائب', 'تجديد سجل'],
+    notes: 'هذه الخدمة لأصحاب المحلات والشركات، لتسهيل سداد الضرائب وتجديد السجل التجاري بدون مراجعة المكتب.',
+    iconName: 'Receipt',
+    adminRole: 'admin_business',
   },
 ] as const
 
@@ -452,19 +474,8 @@ export const DEMO_USERS = [
   { name: 'نجيلة أحمد', phone: '777123456', idNumber: '123456789', city: 'المكلا', role: 'citizen', password: 'Najila@2026' },
 ]
 
-// Demo requests seed
-export const DEMO_REQUESTS = [
-  { citizenName: 'نجيلة أحمد', citizenPhone: '777123456', serviceCode: 'PASSPORT', city: 'المكلا', status: 'reviewing' },
-  { citizenName: 'محمد علي', citizenPhone: '777111222', serviceCode: 'LICENSE', city: 'عدن', status: 'pending_fingerprint' },
-  { citizenName: 'أحمد سالم', citizenPhone: '777222333', serviceCode: 'BUSINESS', city: 'صنعاء', status: 'reviewing' },
-  { citizenName: 'فاطمة حسن', citizenPhone: '777333444', serviceCode: 'ID-CARD', city: 'إب', status: 'completed' },
-  { citizenName: 'علي عبدالله', citizenPhone: '777444555', serviceCode: 'PASSPORT', city: 'تعز', status: 'pending_fingerprint' },
-  { citizenName: 'سارة محمد', citizenPhone: '777555666', serviceCode: 'TRAFFIC', city: 'المكلا', status: 'completed' },
-  { citizenName: 'خالد عمر', citizenPhone: '777666777', serviceCode: 'BUSINESS', city: 'عدن', status: 'completed' },
-  { citizenName: 'مريم سعيد', citizenPhone: '777777888', serviceCode: 'LICENSE', city: 'صنعاء', status: 'reviewing' },
-  { citizenName: 'يوسف ناصر', citizenPhone: '777888999', serviceCode: 'PASSPORT', city: 'إب', status: 'completed' },
-  { citizenName: 'نورة أحمد', citizenPhone: '777999000', serviceCode: 'ID-CARD', city: 'تعز', status: 'reviewing' },
-] as const
+// Demo requests removed - app is ready for real use (Section 15)
+export const DEMO_REQUESTS: readonly never[] = [] as const
 
 export const CURRENCY = 'ريال'
 

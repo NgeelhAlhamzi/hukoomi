@@ -290,14 +290,14 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
                   onClick={() => setShowQuick((v) => !v)}
                   className="text-sm text-primary hover:underline flex items-center gap-1 mx-auto font-semibold"
                 >
-                  دخول سريع - للتجربة
+                  دخول سريع - للعرض أمام اللجنة
                   {showQuick ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                 </button>
                 {showQuick && (
                   <div className="mt-3 space-y-2">
                     <Alert className="border-accent/50 bg-accent/10 py-2">
                       <AlertDescription className="text-xs font-semibold text-primary text-center">
-                        غيّر كلمات المرور قبل التشغيل الرسمي
+                        حسابات للعرض أمام اللجنة - غيّر كلمات المرور قبل التشغيل الرسمي
                       </AlertDescription>
                     </Alert>
                     <div className="space-y-2 max-h-[340px] overflow-y-auto scroll-area pr-1">

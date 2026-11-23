@@ -12,39 +12,45 @@ function ruleBasedReply(message: string, userName: string, history: Msg[]): stri
   const m = message.trim()
   const lower = m.toLowerCase()
 
-  // Quick intents
-  if (m.includes('اشتي اقطع جواز') || lower.includes('جواز')) {
-    return `تمام يا ${userName}، اش اسمك الثلاثي؟`
+  // Quick intents - keep replies to max 2 lines, calm and brief
+  if (m.includes('اشتي اقطع جواز') || (lower.includes('جواز') && !lower.includes('مخالفة'))) {
+    return `تمام، اش اسمك الثلاثي؟`
   }
-  if (m.includes('اشتي بطاقة') || m.includes('بطاقة شخصية')) {
-    return `تمام، بطاقتك في الديس بالمكلا، جهز شهادة الميلاد وفصيلة الدم، وأنا أبدأ لك الطلب. تبي أبدأ الآن؟`
+  if (m.includes('اشتي بطاقة')) {
+    return `تمام، جهز شهادة الميلاد وفصيلة الدم، وأنا أبدأ لك الطلب.`
   }
-  if (m.includes('اشتي افتح محل') || m.includes('سجل تجاري') || lower.includes('محل')) {
-    return `تمام، أول شي سدد الضرائب، بعدين السجل التجاري، بعدين رخصة المحل، أنا رتبت لك كل شي. اش اسمك؟`
+  if (m.includes('اشتي افتح محل') || m.includes('سجل تجاري')) {
+    return `تمام، أول شي سدد الضرائب، بعدين السجل التجاري، بعدين رخصة المحل.`
+  }
+  if (m.includes('اشتي اسدد ضرايب') || lower.includes('ضرائب') || lower.includes('ضرايب')) {
+    return `تمام، اش اسم المحل؟ واش رقم السجل التجاري؟`
+  }
+  if (m.includes('عندي شكوى') || m.includes('ابتزوني') || lower.includes('شكوى') || lower.includes('ابتزاز')) {
+    return `أنا معك، اكتب لي ايش صار، وبلاغك بيكون سري تماماً، ولا يظهر اسمك لأي شخص.`
   }
   if (m.includes('عندي مخالفة') || lower.includes('مخالفة')) {
     return `اكتب رقم اللوحة أو انطقه بالصوت، وأنا أجيب لك المخالفات.`
   }
-  if (m.includes('استعلام') || lower.includes('استعلام')) {
+  if (m.includes('استعلام')) {
     return `اكتب رقم طلبك (مثل HUK-2026-001) وأجيب لك حالته.`
   }
 
   // Ask for name follow-up
   const lastAssistant = [...history].reverse().find((x) => x.role === 'assistant')
-  if (lastAssistant && (lastAssistant.content.includes('اسمك الثلاثي') || lastAssistant.content.includes('اسمك'))) {
-    return `تمام ${m.split(' ')[0]}، اش رقم هويتك؟`
+  if (lastAssistant && (lastAssistant.content.includes('اسمك الثلاثي') || lastAssistant.content.includes('اسم المحل'))) {
+    return `تمام، اش رقم هويتك؟`
   }
   // Ask for ID follow-up
   if (lastAssistant && lastAssistant.content.includes('رقم هويتك')) {
-    return `تمام، عبّيت لك الاستمارة، راجعيها في طلباتي. تبغى أبدأ طلب جواز السفر الآن؟ اضغط على زر "ابدأ الطلب" في صفحة جواز السفر.`
+    return `تمام، عبّيت لك الاستمارة، راجعيها في طلباتي.`
   }
   if (lastAssistant && lastAssistant.content.includes('رقم اللوحة')) {
-    return `ما لقيت مخالفات على اللوحة ${m}، إذا عندك مخالفات جديدة راح تظهر في صفحة مخالفاتي.`
+    return `ما لقيت مخالفات على اللوحة ${m}، تأكد من الرقم وحاول مرة ثانية.`
   }
 
   // Greetings
   if (/^(مرحبا|السلام|اهلا|أهلا|هاي|hi|hello)/i.test(m)) {
-    return `أهلاً وسهلاً يا ${userName}! أنا المساعد حكومي. اقدر اساعدك في: جواز سفر، بطاقة شخصية، رخصة قيادة، سجل تجاري، أو مخالفات مرور. اضغط على أحد الأزرار فوق أو اكتب طلبك.`
+    return `أهلاً وسهلاً يا ${userName}، اضغط على أحد الأزرار فوق أو اكتب طلبك.`
   }
   // Thanks
   if (/(شكرا|شكراً|مشكور|thanks|thank you)/i.test(m)) {
@@ -52,18 +58,22 @@ function ruleBasedReply(message: string, userName: string, history: Msg[]): stri
   }
   // Help
   if (m.includes('مساعدة') || lower.includes('help')) {
-    return `الخدمات المتاحة:
-1- جواز سفر (يحتاج بصمة مرة وحدة)
-2- بطاقة شخصية (أونلاين بالكامل)
-3- رخصة قيادة (يحتاج حضور)
-4- سجل تجاري (يحتاج حضور)
-5- مخالفات مرور (استعلام فوري)
-
-اكتب الخدمة اللي تبيها أو اضغط على زر منها فوق.`
+    return `الخدمات: جواز، بطاقة، رخصة، سجل تجاري، مخالفات، ضرائب، شكوى. اضغط على زر منها فوق.`
   }
 
-  // Default
-  return `تمام، فهمت. اقدر اساعدك في الخدمات الحكومية: جواز، بطاقة، رخصة، سجل تجاري، مخالفات. أي وحدة منهم تبي؟`
+  // 3-strike rule: count recent "didn't understand" fallbacks
+  const recentFallbacks = [...history].reverse().slice(0, 6).filter(
+    (x) => x.role === 'assistant' && (
+      x.content.startsWith('عذراً، ما فهمت') ||
+      x.content.startsWith('تمام، فهمت')
+    )
+  ).length
+  if (recentFallbacks >= 3) {
+    return `عشان أساعدك بسرعة، اضغط على واحد من الأزرار اللي فوق: جواز، بطاقة، محل، ضرائب، شكوى.`
+  }
+
+  // Default - unclear
+  return `عذراً، ما فهمت عليك، ممكن توضح لي؟ تبي جواز، بطاقة، محل، ضرائب، أو شكوى؟`
 }
 
 // GET a specific chat with all its messages
@@ -121,18 +131,14 @@ export async function POST(req: NextRequest) {
     try {
       const ZAI = (await import('z-ai-web-dev-sdk')).default
       const zai = await ZAI.create()
-      const systemPrompt = `أنت "حكومي"، مساعد ذكي لتطبيق خدمات حكومية يمنية. تتكلم باللهجة اليمنية بشكل ودود ومختصر. المواطن اسمه ${me.name} من مدينة ${me.city}.
-الخدمات المتاحة:
-- جواز سفر (PASSPORT) - يحتاج بصمة مرة واحدة، 4 أيام
-- بطاقة شخصية (ID-CARD) - أونلاين بالكامل، 1 يوم، صلاحية 10 سنوات
-- رخصة قيادة (LICENSE) - يحتاج حضور، 2 يوم
-- سجل تجاري (BUSINESS) - يحتاج حضور، 5 أيام
-- مخالفات مرور (TRAFFIC) - استعلام فوري مجاني
-
-المكاتب متوفرة في: المكلا، عدن، صنعاء، إب، تعز، أبين.
-الأسعار: "يتم التأكيد من المكتب" - لا تخترع أسعاراً.
-
-عندما يطلب المواطن خدمة، اسأله عن اسمه الثلاثي ثم رقم هويته ثم وجهه لبدء الطلب. اجعل ردودك قصيرة وودودة كأنك تتكلم في واتساب.`
+      const systemPrompt = `أنت "حكومي"، مساعد خدمات حكومية يمنية. اللهجة اليمنية البسيطة: "تمام، حاضر، أبشر". المواطن اسمه ${me.name} من ${me.city}.
+قواعد صارمة:
+- ردك سطرين كحد أقصى، هادئ ومحترم ومختصر.
+- لا تكرر نفس السؤال أكثر من مرتين.
+- لا تخترع أسعاراً أو أرقام جوال - قل "يتم التأكيد من المكتب".
+- إذا الكلام غير واضح قل: "عذراً، ما فهمت عليك، ممكن توضح لي؟ تبي جواز، بطاقة، محل، ضرائب، أو شكوى؟"
+الخدمات: جواز سفر، بطاقة شخصية، رخصة قيادة، سجل تجاري، مخالفات مرور، سداد الضرائب، وشكاوى/ابتزاز (سرية).
+عند طلب خدمة: اسأل اسمه الثلاثي ثم رقم هويته ثم وجهه لبدء الطلب.`
 
       const completion = await zai.chat.completions.create({
         messages: [
