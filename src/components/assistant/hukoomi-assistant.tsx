@@ -76,6 +76,37 @@ export function HukoomiAssistant() {
     }
   }, [])
 
+  // Auto-load most recent chat when user logs in (so chats persist across sessions/devices)
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    const loadLatest = async () => {
+      try {
+        const res = await fetch('/api/assistant/chats')
+        const data = await res.json()
+        if (!active) return
+        const list = data.chats || []
+        if (list.length > 0) {
+          // Load the most recent chat
+          const latest = list[0]
+          const chatRes = await fetch(`/api/assistant/chat?chatId=${latest.id}`)
+          const chatData = await chatRes.json()
+          if (!active) return
+          if (chatData.chat && chatData.chat.messages.length > 0) {
+            setChatId(chatData.chat.id)
+            setMessages(chatData.chat.messages.map((m: { id: string; role: string; content: string }) => ({
+              id: m.id, role: m.role as 'assistant' | 'user', content: m.content,
+            })))
+          }
+        }
+      } catch {
+        // silent - fall back to welcome message
+      }
+    }
+    loadLatest()
+    return () => { active = false }
+  }, [user])
+
   // Auto-scroll
   useEffect(() => {
     const el = scrollRef.current

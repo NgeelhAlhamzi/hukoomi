@@ -46,21 +46,21 @@
 
 :root {
   --radius: 0.75rem;
-  /* Calm Yemeni palette: dark green primary, very light green cards, muted gold accents,
-     near-black text, warm gray secondary text, warm beige app background */
+  /* Calm Yemeni palette: dark green primary, white cards for max text contrast,
+     muted gold accents, near-black text, warm gray secondary text, warm beige app background */
   --background: #FAF9F6;        /* warm beige app background */
   --foreground: #1A1A1A;        /* near-black text */
-  --card: #E8F0EC;              /* very light green card background */
+  --card: #ffffff;              /* white card background for best contrast */
   --card-foreground: #1A1A1A;
   --popover: #ffffff;
   --popover-foreground: #1A1A1A;
   --primary: #0B3D2E;           /* dark green - headings & main buttons */
   --primary-foreground: #ffffff;
-  --secondary: #ffffff;         /* white secondary buttons */
+  --secondary: #F5F5F5;         /* light gray secondary */
   --secondary-foreground: #0B3D2E;
   --muted: #F5F5F5;
-  --muted-foreground: #6B6B6B;  /* warm gray secondary text */
-  --accent: #C9A227;            /* muted gold - small text & prices */
+  --muted-foreground: #4A4A4A;  /* darker gray for readability */
+  --accent: #C9A227;            /* muted gold - use ONLY on dark backgrounds */
   --accent-foreground: #0B3D2E;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
@@ -76,7 +76,7 @@
   --sidebar-foreground: #0B3D2E;
   --sidebar-primary: #0B3D2E;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #E8F0EC;
+  --sidebar-accent: #F5F5F5;
   --sidebar-accent-foreground: #0B3D2E;
   --sidebar-border: #e5e7eb;
   --sidebar-ring: #C9A227;

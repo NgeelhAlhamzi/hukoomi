@@ -212,7 +212,6 @@ export function ServiceDetail() {
       {/* Features */}
       <Card className="bg-white">
         <CardContent className="p-4 space-y-3">
-          <h2 className="text-sm font-bold text-primary">الخدمات المتاحة</h2>
           <div className="flex flex-wrap gap-2">
             {service.features.map((f, i) => (
               <Badge key={i} variant="secondary" className="bg-primary/10 text-primary border-primary/20">

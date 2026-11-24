@@ -295,11 +295,6 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
                 </button>
                 {showQuick && (
                   <div className="mt-3 space-y-2">
-                    <Alert className="border-accent/50 bg-accent/10 py-2">
-                      <AlertDescription className="text-xs font-semibold text-primary text-center">
-                        حسابات للعرض أمام اللجنة - غيّر كلمات المرور قبل التشغيل الرسمي
-                      </AlertDescription>
-                    </Alert>
                     <div className="space-y-2 max-h-[340px] overflow-y-auto scroll-area pr-1">
                       {QUICK_LOGIN_ACCOUNTS.map((acc) => (
                         <div

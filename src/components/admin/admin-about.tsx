@@ -125,19 +125,7 @@ export function AdminAbout() {
         </div>
       </section>
 
-      {/* Yemeni identity */}
-      <section className="space-y-3">
-        <h2 className="text-base font-bold text-primary flex items-center gap-2">
-          <Map className="size-5 text-accent" /> هويتنا يمنية
-        </h2>
-        <Card className="rounded-2xl border-accent/30 bg-accent/5">
-          <CardContent className="p-5">
-            <p className="text-sm leading-relaxed text-primary text-center">
-              مستوحاة من صنعاء القديمة، وسقطرى، وكرم أهل اليمن.
-            </p>
-          </CardContent>
-        </Card>
-      </section>
+      {/* Yemeni identity section removed per user request */}
 
       {/* Contact us */}
       <section className="space-y-3">
