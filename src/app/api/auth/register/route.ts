@@ -46,6 +46,16 @@ export async function POST(req: NextRequest) {
 
     const token = generateToken(user.id)
     await setSessionCookie(token)
+
+    // Migrate guest chats to the new user account (Section 3 - chats persist forever)
+    const guestSessionId = req.headers.get('x-guest-session') || ''
+    if (guestSessionId) {
+      await db.chat.updateMany({
+        where: { guestSessionId },
+        data: { userId: user.id, guestSessionId: null },
+      })
+    }
+
     await db.activityLog.create({
       data: { userId: user.id, action: 'register', details: 'تسجيل مواطن جديد - بانتظار الموافقة' },
     })

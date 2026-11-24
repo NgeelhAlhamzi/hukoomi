@@ -5,7 +5,6 @@ import { useAppStore } from '@/store/use-app-store'
 import { AuthScreen } from '@/components/auth/auth-screen'
 import { CitizenApp } from '@/components/citizen/citizen-app'
 import { AdminApp } from '@/components/admin/admin-app'
-import { HukoomiAssistant } from '@/components/assistant/hukoomi-assistant'
 import { AuthRequiredDialog } from '@/components/shared/auth-required-dialog'
 import { SplashScreen } from '@/components/shared/splash-screen'
 import { PendingApprovalScreen } from '@/components/citizen/pending-approval-screen'
@@ -47,7 +46,7 @@ export default function Home() {
     return () => { active = false }
   }, [setUser, setLoading, setPendingApproval, setRejected])
 
-  // Splash screen shown on first app open (2s timer handled inside SplashScreen)
+  // Splash screen shown on first app open (1.5s timer handled inside SplashScreen)
   if (!splashDone) {
     return <SplashScreen />
   }
@@ -79,7 +78,6 @@ export default function Home() {
   return (
     <>
       <CitizenApp />
-      <HukoomiAssistant />
       <AuthRequiredDialog />
     </>
   )

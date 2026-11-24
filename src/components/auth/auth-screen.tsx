@@ -16,15 +16,15 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { PasswordInput } from '@/components/shared/password-input'
 import { useAppStore } from '@/store/use-app-store'
 import { useToast } from '@/hooks/use-toast'
-import { CITIES, QUICK_LOGIN_ACCOUNTS } from '@/lib/constants'
-import { Loader2, Shield, UserPlus, LogIn, KeyRound, ChevronDown, ChevronUp, Copy } from 'lucide-react'
+import { CITIES } from '@/lib/constants'
+import { Loader2, Shield, UserPlus, LogIn, KeyRound } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type Mode = 'login' | 'register' | 'forgot'
 
 export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
   const [mode, setMode] = useState<Mode>('login')
-  const [showQuick, setShowQuick] = useState(true)
+
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const setUser = useAppStore((s) => s.setUser)
@@ -113,23 +113,6 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
       setError((err as Error).message)
     } finally {
       setLoading(false)
-    }
-  }
-
-  function quickFill(phone: string, password: string) {
-    setLoginPhone(phone)
-    setLoginPassword(password)
-    setMode('login')
-    setError('')
-  }
-
-  function copyPassword(pwd: string) {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(pwd).then(() => {
-        toast({ title: 'تم نسخ كلمة المرور ✓', description: pwd })
-      }).catch(() => {
-        toast({ title: 'تعذر النسخ', variant: 'destructive' })
-      })
     }
   }
 
@@ -281,53 +264,6 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
                 </button>
               </form>
             )}
-
-            {/* Quick login section (Section 2) */}
-            {mode === 'login' && (
-              <div className="mt-5 pt-4 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowQuick((v) => !v)}
-                  className="text-sm text-primary hover:underline flex items-center gap-1 mx-auto font-semibold"
-                >
-                  دخول سريع - للعرض أمام اللجنة
-                  {showQuick ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                </button>
-                {showQuick && (
-                  <div className="mt-3 space-y-2">
-                    <div className="space-y-2 max-h-[340px] overflow-y-auto scroll-area pr-1">
-                      {QUICK_LOGIN_ACCOUNTS.map((acc) => (
-                        <div
-                          key={acc.phone}
-                          className="flex items-center gap-2 p-2.5 rounded-xl border border-border hover:border-accent hover:bg-accent/5 transition"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => quickFill(acc.phone, acc.password)}
-                            className="flex-1 text-right min-w-0"
-                          >
-                            <div className="font-semibold text-sm text-primary truncate">{acc.label}</div>
-                            <div className="text-xs text-muted-foreground font-mono">{acc.phone}</div>
-                            <div className="text-xs font-mono text-foreground/70 mt-0.5">كلمة المرور: {acc.password}</div>
-                          </button>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="outline"
-                            className="size-9 shrink-0"
-                            onClick={() => copyPassword(acc.password)}
-                            aria-label="نسخ كلمة المرور"
-                            title="نسخ كلمة المرور"
-                          >
-                            <Copy className="size-4" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </CardContent>
         </Card>
       </main>
@@ -338,7 +274,7 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
           <p className="text-xs text-accent bg-accent/10 border border-accent/30 rounded-lg py-2 px-3 inline-block">
             كلمات المرور محمية بالهاش بـ bcrypt في السيرفر
           </p>
-          <p className="text-xs text-white/70 mt-3">حكومي · Hukoomi - خدمات حكومية لليمن</p>
+          <p className="text-xs text-white/70 mt-3">إعداد فريق شغف بالتعاون مع هاكثون شراع التابع لمركز EMC</p>
         </footer>
       )}
     </div>

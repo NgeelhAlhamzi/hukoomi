@@ -14,20 +14,23 @@ import { RequestTracking } from '@/components/citizen/request-tracking'
 import { PaymentScreen } from '@/components/citizen/payment-screen'
 import { AboutPage } from '@/components/citizen/about-page'
 import { ComplaintsPage } from '@/components/citizen/complaints-page'
+import { AssistantPage } from '@/components/citizen/assistant-page'
 
-const NAV_VIEWS = ['home', 'requests', 'wallet', 'profile'] as const
+const NAV_VIEWS = ['home', 'requests', 'assistant', 'wallet', 'profile', 'complaints'] as const
 
 export function CitizenApp() {
   const citizenView = useAppStore((s) => s.citizenView)
 
   const showBottomNav = (NAV_VIEWS as readonly string[]).includes(citizenView)
+  const isAssistant = citizenView === 'assistant'
 
   return (
     <div className="min-h-screen flex flex-col bg-secondary">
-      <TopBar />
-      <main className="flex-1 overflow-y-auto pb-24">
+      {!isAssistant && <TopBar />}
+      <main className={isAssistant ? 'flex-1 overflow-hidden' : 'flex-1 overflow-y-auto pb-24'}>
         {citizenView === 'home' && <CitizenHome />}
         {citizenView === 'requests' && <CitizenRequests />}
+        {citizenView === 'assistant' && <AssistantPage />}
         {citizenView === 'wallet' && <CitizenWallet />}
         {citizenView === 'profile' && <CitizenProfile />}
         {citizenView === 'service-detail' && <ServiceDetail />}

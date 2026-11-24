@@ -153,6 +153,15 @@
   animation: hukoomi-fade 0.2s ease-out;
 }
 
+/* Slide-up animation for assistant page (like WhatsApp) */
+@keyframes slide-up {
+  from { transform: translateY(100%); opacity: 0.5; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.slide-up {
+  animation: slide-up 0.3s ease-out;
+}
+
 /* Custom scrollbar */
 .scroll-area::-webkit-scrollbar {
   width: 6px;
