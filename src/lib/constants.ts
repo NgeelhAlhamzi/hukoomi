@@ -489,12 +489,12 @@ export const QUICK_LOGIN_ACCOUNTS = [
   { label: 'مواطن', phone: '777123456', password: 'Najila@2026', role: 'citizen' },
 ] as const
 
-// Shaghaf team members (Section 8 - من نحن)
+// Shaghaf team members (من نحن) - with "م." prefix as required
 export const TEAM_MEMBERS = [
-  { name: 'ربا الصلاحي', email: 'ansjamansjam9@gmail.com', linkedin: 'https://www.linkedin.com/in/ruba-al-salahi-873847431' },
-  { name: 'نجيلة الحمزي', email: 'ngeelhmohamed1@hu.edu.ye', linkedin: 'https://www.linkedin.com/in/ngeelh-alhamzi-4845423a2' },
-  { name: 'مروه عبدالقاهر', email: 'marwaalkaher@gmail.com', linkedin: 'https://www.linkedin.com/in/marwah-abdulqaher' },
-  { name: 'اتراب احمد', email: 'aldubai.atrab@gmail.com', linkedin: 'https://www.linkedin.com/in/atrab-ahmed-ab783a295' },
+  { name: 'م. ربا الصلاحي', email: 'ansjamansjam9@gmail.com', linkedin: 'https://www.linkedin.com/in/ruba-al-salahi-873847431' },
+  { name: 'م. نجيلة الحمزي', email: 'ngeelhmohamed1@hu.edu.ye', linkedin: 'https://www.linkedin.com/in/ngeelh-alhamzi-4845423a2' },
+  { name: 'م. مروه عبدالقاهر', email: 'marwaalkaher@gmail.com', linkedin: 'https://www.linkedin.com/in/marwah-abdulqaher' },
+  { name: 'م. اتراب احمد', email: 'aldubai.atrab@gmail.com', linkedin: 'https://www.linkedin.com/in/atrab-ahmed-ab783a295' },
 ] as const
 
 // Setting keys managed by general admin

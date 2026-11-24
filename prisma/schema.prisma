@@ -30,7 +30,8 @@ model User {
   adminMessages      RequestMessage[] @relation("AdminMessages")
   chats              Chat[]
   complaints         Complaint[]
-  votes              Vote?
+  votes              Vote[]
+  familyMembers      FamilyMember[]
 }
 
 model Service {
@@ -225,13 +226,46 @@ model Complaint {
   user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 }
 
-// Votes for "make Hukoomi the official app" - one vote per phone number
+// Votes for "make Hukoomi the official app"
+// Registered users vote by userId; guests vote by deviceId. One vote per identity.
 model Vote {
   id          String   @id @default(cuid())
-  userId      String   @unique
-  phone       String   @unique
+  userId      String?  // null for guest votes
+  deviceId    String?  // for guest votes
+  phone       String?  // user phone or null
+  voterType   String   @default("user") // user | guest
   city        String?
   createdAt   DateTime @default(now())
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Family members added by a citizen (private, never shown to admin)
+model FamilyMember {
+  id              String   @id @default(cuid())
+  userId          String
+  name            String
+  relation        String   // زوج | زوجة | ابن | ابنة | أب | أم | أخ | أخت
+  idNumber        String?
+  birthDate       String?
+  passportNumber  String?
+  passportExpiry  String?
+  idCardExpiry    String?
+  licenseExpiry   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Anonymous guest visit tracking (no personal data) for analytics
+model GuestVisit {
+  id          String   @id @default(cuid())
+  sessionId   String   @unique // GUEST-2026-1234
+  city        String?
+  pages       String   @default("[]") // JSON array of visited pages
+  deviceType  String?  // mobile | desktop | tablet
+  entryTime   DateTime @default(now())
+  exitTime    DateTime?
+  createdAt   DateTime @default(now())
 }

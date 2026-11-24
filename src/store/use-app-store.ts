@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import type { SafeUserDTO } from '@/lib/types'
 
 export type CitizenView = 'home' | 'requests' | 'wallet' | 'profile' | 'service-detail' | 'office' | 'payment' | 'tracking' | 'notifications' | 'about' | 'service-form' | 'complaints'
-export type AdminView = 'dashboard' | 'requests' | 'users' | 'offices' | 'services' | 'activity' | 'settings' | 'about' | 'complaints' | 'votes' | 'waitlist'
+export type AdminView = 'dashboard' | 'requests' | 'users' | 'offices' | 'services' | 'activity' | 'settings' | 'about' | 'complaints' | 'votes' | 'waitlist' | 'guests'
 
 type AppState = {
   user: SafeUserDTO | null

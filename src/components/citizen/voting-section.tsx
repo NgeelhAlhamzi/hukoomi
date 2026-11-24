@@ -17,9 +17,21 @@ type VoteData = {
   myVote: boolean
 }
 
+const DEVICE_ID_KEY = 'hukoomi_device_id'
+
+function getDeviceId(): string {
+  if (typeof window === 'undefined') return ''
+  let id = localStorage.getItem(DEVICE_ID_KEY)
+  if (!id) {
+    id = `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    localStorage.setItem(DEVICE_ID_KEY, id)
+  }
+  return id
+}
+
 export function VotingSection() {
   const user = useAppStore((s) => s.user)
-  const requireAuth = useAppStore((s) => s.requireAuth)
+  const city = useAppStore((s) => s.city)
   const { toast } = useToast()
 
   const [data, setData] = useState<VoteData>({ total: 0, target: 10000, percent: 0, myVote: false })
@@ -28,7 +40,11 @@ export function VotingSection() {
 
   const fetchVotes = useCallback(async () => {
     try {
-      const res = await fetch('/api/citizen/votes')
+      const headers: Record<string, string> = {}
+      if (!user && typeof window !== 'undefined') {
+        headers['x-device-id'] = getDeviceId()
+      }
+      const res = await fetch('/api/citizen/votes', { headers })
       const d = await res.json()
       setData({
         total: d.total ?? 0,
@@ -41,17 +57,14 @@ export function VotingSection() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [user])
 
   useEffect(() => {
     fetchVotes()
   }, [fetchVotes])
 
   async function vote() {
-    if (!user) {
-      requireAuth('سجل دخول عشان يصير صوتك رسمي')
-      return
-    }
+    // Voting works for everyone - logged in OR guest (by device id). No auth required.
     if (data.myVote) {
       toast({
         title: 'انت صوّتت من قبل، شكراً لك',
@@ -61,7 +74,15 @@ export function VotingSection() {
     }
     setSubmitting(true)
     try {
-      const res = await fetch('/api/citizen/votes', { method: 'POST' })
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (!user && typeof window !== 'undefined') {
+        headers['x-device-id'] = getDeviceId()
+      }
+      const res = await fetch('/api/citizen/votes', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ city }),
+      })
       const d = await res.json()
       if (!res.ok) {
         if (res.status === 409) {
@@ -74,9 +95,9 @@ export function VotingSection() {
           throw new Error(d.error || 'فشل التصويت')
         }
       } else {
-        const firstName = user.name ? user.name.split(/\s+/)[0] : ''
+        const firstName = user?.name ? user.name.split(/\s+/)[0] : ''
         toast({
-          title: `شكراً لصوتك يا ${firstName}!`,
+          title: user ? `شكراً لصوتك يا ${firstName}!` : 'شكراً لصوتك!',
           description: `صوتك وصل، وانت رقم ${d.number.toLocaleString('ar')}`,
         })
         setData({
@@ -152,7 +173,7 @@ export function VotingSection() {
             </div>
           </div>
 
-          {/* Vote button */}
+          {/* Vote button - works for everyone, no login required */}
           <Button
             type="button"
             onClick={vote}
@@ -169,12 +190,12 @@ export function VotingSection() {
             ) : (
               <Vote className="size-5" />
             )}
-            {data.myVote ? 'تم التصويت - شكراً لك' : 'صوّت الآن - أبغى حكومي رسمي 🇾🇪'}
+            {data.myVote ? 'تم التصويت - شكراً لك' : 'صوّت الآن - أبغى حكومي رسمي'}
           </Button>
 
           {/* Disclaimer */}
           <p className="text-[11px] text-primary-foreground/70 leading-relaxed text-center">
-            هذا التصويت لقياس رغبة المواطنين، وسيُعرض على لجنة هاكثون شراع التابع لمركز EMC والجهات الرسمية
+            صوّت بدون تسجيل، صوتك يوصل للجهات الرسمية. هذا التصويت لقياس رغبة المواطنين، وسيُعرض على لجنة هاكثون شراع التابع لمركز EMC والجهات الرسمية
           </p>
         </CardContent>
       </Card>

@@ -103,7 +103,7 @@ export function CitizenHome() {
 
       {/* What to do today */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold text-primary">ماذا تريد أن تنجز اليوم؟</h2>
+        <h2 className="text-base font-bold text-primary">اش تبي تنجز اليوم؟</h2>
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[0, 1, 2].map((i) => (
@@ -275,7 +275,7 @@ export function CitizenHome() {
 
       {/* Services directory */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold text-primary">دليل الخدمات</h2>
+        <h2 className="text-base font-bold text-primary">خدماتك</h2>
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

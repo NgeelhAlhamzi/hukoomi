@@ -11,10 +11,11 @@ export async function seedDatabase() {
   const existingAdmin = await db.user.findFirst({ where: { role: { startsWith: 'admin_' } } })
   if (existingAdmin) {
     seeded = true
-    // Even on existing DB, ensure settings + missing offices/services exist
+    // Even on existing DB, ensure settings + missing offices/services + demo family exist
     await ensureSettings()
     await ensureMissingOffices()
     await ensureMissingServices()
+    await ensureDemoFamily()
     return
   }
 
@@ -87,6 +88,16 @@ export async function seedDatabase() {
         { userId: demoCitizen.id, title: 'مرحباً بك في حكومي', body: 'تطبيق الخدمات الحكومية. ابدأ طلبك الآن من الخدمات المتاحة.', type: 'info', read: false },
       ],
     })
+    // Family members (Section 8 - demo data for Najila)
+    const existingFamily = await db.familyMember.findFirst({ where: { userId: demoCitizen.id } })
+    if (!existingFamily) {
+      await db.familyMember.createMany({
+        data: [
+          { userId: demoCitizen.id, name: 'راشد الحمزي', relation: 'ابن', idNumber: '123456780', passportNumber: 'P001', passportExpiry: '2025-06-01', idCardExpiry: '2031-01-01' },
+          { userId: demoCitizen.id, name: 'مريم الحمزي', relation: 'ابنة', idNumber: '123456781', passportNumber: 'P002', passportExpiry: '2031-09-01', idCardExpiry: '2032-01-01' },
+        ],
+      })
+    }
   }
 
   // Demo requests - link to demo users (create demo users if missing, then link)
@@ -239,6 +250,24 @@ async function ensureMissingServices() {
         })
       }
     }
+  } catch {
+    // ignore
+  }
+}
+
+// Ensure demo citizen has demo family members (Section 8 - راشد and مريم)
+async function ensureDemoFamily() {
+  try {
+    const demoCitizen = await db.user.findFirst({ where: { phone: '777123456' } })
+    if (!demoCitizen) return
+    const existing = await db.familyMember.findFirst({ where: { userId: demoCitizen.id } })
+    if (existing) return
+    await db.familyMember.createMany({
+      data: [
+        { userId: demoCitizen.id, name: 'راشد الحمزي', relation: 'ابن', idNumber: '123456780', passportNumber: 'P001', passportExpiry: '2025-06-01', idCardExpiry: '2031-01-01' },
+        { userId: demoCitizen.id, name: 'مريم الحمزي', relation: 'ابنة', idNumber: '123456781', passportNumber: 'P002', passportExpiry: '2031-09-01', idCardExpiry: '2032-01-01' },
+      ],
+    })
   } catch {
     // ignore
   }

@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { useAppStore } from '@/store/use-app-store'
 import { useToast } from '@/hooks/use-toast'
 import {
-  X, Send, Mic, Volume2, VolumeX, Sparkles, Bot, Plus, History, Trash2, ArrowRight,
+  X, Send, Mic, Volume2, VolumeX, Sparkles, Plus, History, Trash2, ArrowRight, Phone,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -16,12 +16,10 @@ type Msg = { role: 'assistant' | 'user'; content: string; id: string }
 type ChatSummary = { id: string; title: string; updatedAt: string; preview: string }
 
 const QUICK_BUTTONS = [
-  { label: 'اشتي اقطع جواز', text: 'اشتي اقطع جواز' },
-  { label: 'اشتي بطاقة', text: 'اشتي بطاقة' },
-  { label: 'اشتي افتح محل', text: 'اشتي افتح محل' },
+  { label: 'شيك على أوراقي', text: 'شيك على أوراقي' },
+  { label: 'جدد جوازي', text: 'جدد جوازي' },
+  { label: 'جدد بطاقتي', text: 'جدد بطاقتي' },
   { label: 'عندي مخالفة', text: 'عندي مخالفة' },
-  { label: 'اشتي اسدد ضرايب', text: 'اشتي اسدد ضرايب' },
-  { label: 'عندي شكوى', text: 'عندي شكوى' },
 ]
 
 // SpeechRecognition type augmentation
@@ -41,8 +39,8 @@ const WELCOME_MSG = (name?: string) => ({
   id: 'welcome',
   role: 'assistant' as const,
   content: name
-    ? `أهلاً ${name.split(' ')[0]}! أنا المساعد حكومي. اضغط على أحد الأزرار فوق أو اكتب طلبك. اقدر اساعدك في: جواز، بطاقة، رخصة، سجل تجاري، مخالفات.`
-    : 'أهلاً! أنا المساعد حكومي. سجل دخول عشان أقدر أساعدك بشكل كامل.',
+    ? `هلا يا ${name.split(' ')[0]}، أنا حكومي، مساعدك الشخصي. شيكت لك على أوراقك اليوم، تبي أخبرك؟`
+    : 'هلا، أنا حكومي، مساعدك الشخصي. سجل دخول عشان أقدر أشيك على أوراقك وأساعدك.',
 })
 
 export function HukoomiAssistant() {
@@ -122,6 +120,30 @@ export function HukoomiAssistant() {
     setMessages(newHistory)
     setInput('')
     setLoading(true)
+
+    // Proactive doc-check intent - handled locally via check-docs API
+    const checkIntents = ['شيك على أوراقي', 'شيك أوراقي', 'شيك علي أوراقي', 'فحص الأوراق', 'جدد جوازي', 'جدد بطاقتي']
+    if (checkIntents.some((ci) => trimmed.includes(ci) || trimmed.includes('شيك'))) {
+      try {
+        const r = await fetch('/api/assistant/check-docs')
+        const d = await r.json()
+        let reply = d.summary || 'شيكت على أوراقك، كل شي تمام.'
+        // For "جدد" intents with issues, offer to renew
+        if (trimmed.includes('جدد') && d.hasIssues) {
+          reply += ' تبي أرفع لك طلب التجديد الحين؟'
+        }
+        const aMsg: Msg = { id: `a${msgIdRef.current++}`, role: 'assistant', content: reply }
+        setMessages((prev) => [...prev, aMsg])
+        if (autoSpeak) speak(reply)
+      } catch {
+        const aMsg: Msg = { id: `a${msgIdRef.current++}`, role: 'assistant', content: 'ما قدرت أشيك على أوراقك الحين، حاول مرة ثانية.' }
+        setMessages((prev) => [...prev, aMsg])
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
+
     try {
       const res = await fetch('/api/assistant/chat', {
         method: 'POST',
@@ -251,51 +273,52 @@ export function HukoomiAssistant() {
     // Guest: show button that requires auth
     return (
       <button
-        onClick={() => requireAuth('سجل دخول عشان تستخدم المساعد الذكي')}
-        className="fixed bottom-24 left-4 z-40 size-16 rounded-full bg-primary text-primary-foreground shadow-xl hukoomi-pulse hover:scale-105 transition flex flex-col items-center justify-center"
+        onClick={() => requireAuth('سجل دخول عشان تستخدم حكومي')}
+        className="fixed bottom-20 left-4 z-40 size-14 rounded-full bg-primary text-primary-foreground shadow-xl hover:scale-105 transition flex items-center justify-center"
         aria-label="افتح المساعد حكومي"
       >
-        <Bot className="size-6 text-accent" />
-        <span className="text-[10px] font-bold text-accent leading-none mt-0.5">AI</span>
+        <span className="text-2xl font-extrabold text-accent leading-none" style={{ fontFamily: 'var(--font-amiri), serif' }}>ح</span>
       </button>
     )
   }
 
   return (
     <>
-      {/* Floating button - circular green with robot + AI gold */}
+      {/* Floating button - 56px circle with gold "ح" */}
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 left-4 z-40 size-16 rounded-full bg-primary text-primary-foreground shadow-xl hukoomi-pulse hover:scale-105 transition flex flex-col items-center justify-center"
+          className="fixed bottom-20 left-4 z-40 size-14 rounded-full bg-primary text-primary-foreground shadow-xl hover:scale-105 transition flex items-center justify-center"
           aria-label="افتح المساعد حكومي"
         >
-          <Bot className="size-6 text-accent" />
-          <span className="text-[10px] font-bold text-accent leading-none mt-0.5">AI</span>
-          <span className="text-[9px] text-primary-foreground/80 leading-none mt-0.5">حكومي</span>
+          <span className="text-2xl font-extrabold text-accent leading-none" style={{ fontFamily: 'var(--font-amiri), serif' }}>ح</span>
         </button>
       )}
 
-      {/* Chat window */}
+      {/* Chat window - 85% height on mobile so bottom nav stays visible */}
       {open && (
-        <div className="fixed bottom-0 left-0 sm:bottom-5 sm:left-5 z-50 w-full sm:w-[400px] h-full sm:h-[600px] sm:max-h-[85vh] bg-card shadow-2xl flex flex-col sm:rounded-2xl border-2 border-accent/40 overflow-hidden">
+        <div className="fixed bottom-16 left-0 right-0 sm:left-5 sm:right-auto z-50 w-full sm:w-[400px] h-[85vh] sm:h-[600px] sm:max-h-[85vh] bg-card shadow-2xl flex flex-col sm:rounded-2xl border-2 border-accent/40 overflow-hidden">
           {/* Header */}
           <div className="bg-primary text-primary-foreground px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Avatar className="size-9 border-2 border-accent">
-                <AvatarFallback className="bg-accent text-primary font-bold">
-                  <Bot className="size-4" />
+                <AvatarFallback className="bg-accent text-primary font-extrabold" style={{ fontFamily: 'var(--font-amiri), serif' }}>
+                  ح
                 </AvatarFallback>
               </Avatar>
               <div>
                 <div className="font-bold leading-tight flex items-center gap-1">
-                  المساعد حكومي
-                  <span className="text-[9px] bg-accent text-primary px-1.5 py-0.5 rounded">AI</span>
+                  حكومي
                 </div>
-                <div className="text-xs text-accent">مساعدك في الخدمات الحكومية</div>
+                <div className="text-xs text-green-300 flex items-center gap-1">
+                  <span className="size-2 rounded-full bg-green-400 inline-block" /> متصل الآن
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              <Button variant="ghost" size="icon" className="size-8 text-primary-foreground hover:bg-primary-foreground/20" aria-label="مكالمة صوتية">
+                <Phone className="size-4" />
+              </Button>
               <div className="flex items-center gap-1 text-xs">
                 <Volume2 className="size-3.5 text-accent" />
                 <Switch

@@ -5,10 +5,10 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Mail, Linkedin, Heart, Eye, Target, Zap, LineChart, MessageSquareHeart, Map } from 'lucide-react'
 
 const FIRST_LETTER: Record<string, string> = {
-  'ربا الصلاحي': 'ر',
-  'نجيلة الحمزي': 'ن',
-  'مروه عبدالقاهر': 'م',
-  'اتراب احمد': 'ا',
+  'م. ربا الصلاحي': 'ر',
+  'م. نجيلة الحمزي': 'ن',
+  'م. مروه عبدالقاهر': 'م',
+  'م. اتراب احمد': 'ا',
 }
 
 export function AdminAbout() {
@@ -28,13 +28,13 @@ export function AdminAbout() {
             <Heart className="size-8 text-accent" />
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold leading-tight">
-            فريق شغف ❤️‍🔥 - Shaghaf Team
+            فريق شغف - Shaghaf Team
           </h2>
           <div className="inline-block bg-accent text-primary font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full">
-            بالتعاون مع هاكثون شرع - EMC
+            بالتعاون مع هاكثون شراع التابع لمركز EMC
           </div>
           <p className="text-sm leading-relaxed text-primary-foreground/90 max-w-2xl mx-auto pt-2">
-            نحن فريق شغف، شباب يمني شغوف بالتقنية، نعمل على تسهيل الخدمات الحكومية للمواطن اليمني، وجعلها أسرع وأسهل وأقرب إليك. تم بناء هذا التطبيق في هاكثون شرع - EMC.
+            نحن فريق شغف، شباب يمني شغوف بالتقنية، نعمل على تسهيل الخدمات الحكومية للمواطن اليمني، وجعلها أسرع وأسهل وأقرب إليك. تم بناء هذا التطبيق في هاكثون شراع التابع لمركز EMC.
           </p>
         </CardContent>
       </Card>
@@ -133,7 +133,7 @@ export function AdminAbout() {
         <Card className="rounded-2xl border-accent/30 bg-accent/5">
           <CardContent className="p-5">
             <p className="text-sm leading-relaxed text-primary text-center">
-              مستوحاة من صنعاء القديمة، وقهوة البن اليمني، وسقطرى، وجنبية اليمن، وكرم أهل اليمن.
+              مستوحاة من صنعاء القديمة، وسقطرى، وكرم أهل اليمن.
             </p>
           </CardContent>
         </Card>

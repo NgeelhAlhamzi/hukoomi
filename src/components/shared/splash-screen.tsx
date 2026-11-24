@@ -14,8 +14,8 @@ export function SplashScreen() {
   const [exiting, setExiting] = useState(false)
 
   useEffect(() => {
-    const exitTimer = setTimeout(() => setExiting(true), 1700)
-    const doneTimer = setTimeout(() => setSplashDone(true), 2000)
+    const exitTimer = setTimeout(() => setExiting(true), 1200)
+    const doneTimer = setTimeout(() => setSplashDone(true), 1500)
     return () => {
       clearTimeout(exitTimer)
       clearTimeout(doneTimer)
@@ -52,7 +52,7 @@ export function SplashScreen() {
             البوابة اليمنية الرقمية الأولى للخدمات الحكومية
           </p>
           <p className="text-sm sm:text-base text-accent/90 font-medium">
-            من اليمن، لأهل اليمن 🇾🇪
+            من اليمن، لأهل اليمن
           </p>
         </div>
 

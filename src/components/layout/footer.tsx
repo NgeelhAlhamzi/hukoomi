@@ -20,7 +20,7 @@ export function Footer({ variant = 'default' }: { variant?: 'default' | 'login' 
           <span>Hukoomi</span>
         </div>
         <p className="text-xs text-accent/90 font-medium">
-          من اليمن، لأهل اليمن 🇾🇪
+          من اليمن، لأهل اليمن
         </p>
         <p className="text-xs opacity-70">
           تطبيق الخدمات الحكومية لليمن - جميع الحقوق محفوظة © {new Date().getFullYear()}

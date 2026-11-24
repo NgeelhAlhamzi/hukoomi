@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
 import { PasswordInput } from '@/components/shared/password-input'
+import { FamilySection } from '@/components/citizen/family-section'
 import { CITIES, ROLE_LABELS } from '@/lib/constants'
 import {
   Pencil, KeyRound, Bell, LogOut, Trash2, Lock, Phone, MapPin, User as UserIcon,
@@ -308,6 +309,9 @@ export function CitizenProfile() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Family members */}
+      <FamilySection />
 
       {/* Danger zone */}
       <Card className="bg-white border-destructive/30">
