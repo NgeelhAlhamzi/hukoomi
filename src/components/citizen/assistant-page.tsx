@@ -42,12 +42,14 @@ function getGuestSession(): string {
   return s
 }
 
-const WELCOME = (name?: string) => ({
+const WELCOME = (name?: string, proactive?: string) => ({
   id: 'welcome',
   role: 'assistant' as const,
-  content: name
-    ? `هلا يا ${name.split(' ')[0]}، أنا حكومي، مساعدك الشخصي. اش تبي تنجز اليوم؟`
-    : `هلا، أنا حكومي، مساعدك الشخصي. اش تبي تنجز اليوم؟ جواز، بطاقة، محل، ضرائب، أو شكوى؟`,
+  content: proactive
+    ? proactive
+    : name
+      ? `هلا يا ${name.split(' ')[0]}، أنا حكومي، مساعدك الشخصي. اش تبي تنجز اليوم؟`
+      : `هلا، أنا حكومي، مساعدك الشخصي. اش تبي تنجز اليوم؟ جواز، بطاقة، محل، ضرائب، أو شكوى؟`,
 })
 
 export function AssistantPage() {
@@ -87,7 +89,7 @@ export function AssistantPage() {
     if (!SR && !synth) setVoiceSupported(false)
   }, [])
 
-  // Auto-load most recent chat on mount
+  // Auto-load most recent chat on mount + proactive summary for logged-in users
   useEffect(() => {
     if (user === undefined) return // still loading
     let active = true
@@ -95,11 +97,27 @@ export function AssistantPage() {
       try {
         const headers: Record<string, string> = {}
         if (!user) headers['x-guest-session'] = guestSession.current
+
+        // For logged-in users: fetch proactive summary (Golden Rule 3)
+        let proactiveMsg: string | undefined
+        if (user) {
+          try {
+            const trackRes = await fetch('/api/assistant/track-request')
+            if (trackRes.ok) {
+              const trackData = await trackRes.json()
+              if (trackData.proactive) proactiveMsg = trackData.proactive
+            }
+          } catch {
+            // ignore - fall back to welcome
+          }
+        }
+
         const res = await fetch('/api/assistant/chats', { headers })
         const data = await res.json()
         if (!active) return
         const list = data.chats || []
         if (list.length > 0) {
+          // Load the most recent chat
           const latest = list[0]
           const chatRes = await fetch(`/api/assistant/chat?chatId=${latest.id}`, { headers })
           const chatData = await chatRes.json()
@@ -109,7 +127,13 @@ export function AssistantPage() {
             setMessages(chatData.chat.messages.map((m: { id: string; role: string; content: string }) => ({
               id: m.id, role: m.role as 'assistant' | 'user', content: m.content,
             })))
+          } else if (proactiveMsg) {
+            // No messages in chat but have proactive summary - show it as welcome
+            setMessages([WELCOME(user?.name, proactiveMsg)])
           }
+        } else if (proactiveMsg) {
+          // No chats at all - show proactive summary as welcome
+          setMessages([WELCOME(user?.name, proactiveMsg)])
         }
       } catch {
         // fall back to welcome

@@ -8,25 +8,258 @@ export const maxDuration = 30
 
 type Msg = { role: 'assistant' | 'user'; content: string }
 
-// Improved rule-based reply - max 2 lines, Yemeni dialect, no fabrication
-function ruleBasedReply(message: string, userName: string, history: Msg[]): string {
+// Service requirements (Golden Rule 2) - the agent memorizes all of these
+const SERVICE_REQUIREMENTS: Record<string, { docs: string; duration: string; note: string }> = {
+  PASSPORT: {
+    docs: 'بطاقتك الشخصية، جوازك القديم، صورتين 4x6 خلفية بيضاء، سند الضرائب',
+    duration: '4 أيام',
+    note: 'يحتاج حضور مرة واحدة للبصمة',
+  },
+  'ID-CARD': {
+    docs: 'شهادة ميلاد، بطاقة الأب لمن بلغ 16 سنة، تعريف من اللجان المجتمعية، شهادة فصيلة الدم، الشهادات المدرسية',
+    duration: '1 يوم',
+    note: 'أونلاين بالكامل',
+  },
+  LICENSE: {
+    docs: 'البطاقة الشخصية، الرخصة القديمة، فحص نظر، صورتين',
+    duration: '2 يوم',
+    note: 'حضور مرة واحدة',
+  },
+  BUSINESS: {
+    docs: 'البطاقة الشخصية، عقد إيجار المحل، صورة المحل، سند الضرائب',
+    duration: '5 أيام',
+    note: 'حضور مرة واحدة',
+  },
+  TRAFFIC: {
+    docs: 'رقم اللوحة فقط',
+    duration: 'فوري',
+    note: 'أونلاين بالكامل',
+  },
+  TAX: {
+    docs: 'البطاقة الشخصية، السجل التجاري، رقم الملف الضريبي',
+    duration: 'فوري',
+    note: 'أونلاين بالكامل',
+  },
+}
+
+// Detect which service the user is asking about
+function detectService(message: string): string | null {
+  const m = message.toLowerCase()
+  if (m.includes('جواز')) return 'PASSPORT'
+  if (m.includes('بطاقة') && !m.includes('صحية')) return 'ID-CARD'
+  if (m.includes('رخصة') || m.includes('قيادة')) return 'LICENSE'
+  if (m.includes('محل') || m.includes('سجل تجاري') || m.includes('تجاري')) return 'BUSINESS'
+  if (m.includes('مخالفة') || m.includes('مرور')) return 'TRAFFIC'
+  if (m.includes('ضرائب') || m.includes('ضرايب')) return 'TAX'
+  return null
+}
+
+// Check if the message asks for requirements/docs
+function asksForRequirements(message: string): boolean {
+  const m = message.toLowerCase()
+  return m.includes('اوراق') || m.includes('أوراق') || m.includes('مطلوب') || m.includes('اش يحتاج') || m.includes('وش يحتاج') || m.includes('المتطلبات')
+}
+
+// Check if the message is a personal/transactional query (Golden Rule 1)
+function isPersonalQuery(message: string): boolean {
+  const m = message.toLowerCase()
+  return m.includes('معاملتي') || m.includes('طلبي') || m.includes('وين وصل') || m.includes('جوازي') ||
+    m.includes('بطاقتي') || m.includes('رخصتي') || m.includes('عيال') || m.includes('عائلتي') ||
+    m.includes('شيك على') || m.includes('جدد') || m.includes('كم باقي')
+}
+
+// Check if the message asks for office location
+function asksForOffice(message: string): boolean {
+  const m = message.toLowerCase()
+  return (m.includes('وين') || m.includes('عنوان') || m.includes('مكان')) && (m.includes('مكتب') || m.includes('جواز') || m.includes('احوال') || m.includes('مرور') || m.includes('تجاري'))
+}
+
+// Check if the message asks for price
+function asksForPrice(message: string): boolean {
+  const m = message.toLowerCase()
+  return m.includes('سعر') || m.includes('كم') || m.includes('رسوم') || m.includes('تكلفة') || m.includes('بكام')
+}
+
+// Handle office location query from DB (Golden Rule 2 - real data only)
+async function handleOfficeQuery(message: string, city?: string): Promise<string | null> {
+  const serviceCode = detectService(message)
+  if (!serviceCode) return null
+
+  const cities = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز', 'أبين']
+  const detectedCity = cities.find((c) => message.includes(c)) || city || 'المكلا'
+  const office = await db.office.findFirst({ where: { serviceCode, city: detectedCity } })
+  if (office) {
+    let reply = `${office.name} - ${office.address}`
+    if (office.manager) reply += ` - المدير: ${office.manager}`
+    if (office.phone && office.phone !== 'يتم التأكيد من المكتب') reply += ` - هاتف: ${office.phone}`
+    else reply += ` - الهاتف: يتم التأكيد من المكتب`
+    return reply
+  }
+  return `هذه المعلومة يتم التأكيد من المكتب، تبي أرسل لك رقم المكتب؟`
+}
+
+// Handle request tracking from DB (Golden Rule 3)
+async function handleTrackQuery(me: { id: string; name: string }): Promise<string> {
+  const latestReq = await db.serviceRequest.findFirst({
+    where: { userId: me.id, isDraft: false },
+    orderBy: { createdAt: 'desc' },
+    include: { service: true },
+  })
+  if (!latestReq) {
+    return `ما عندك طلبات لحد الحين، اش تبي تنجز اليوم؟`
+  }
+  const svc = latestReq.service.name
+  const track = latestReq.trackingNumber
+  const pct = latestReq.progress
+  const status = latestReq.status
+
+  if (status === 'reviewing') {
+    return `طلب ${svc} رقم ${track} قيد المراجعة عند الأدمن (${pct}%)، أول ما يقبله بخبرك.`
+  }
+  if (status === 'pending_fingerprint') {
+    return `طلب ${svc} رقم ${track} مقبول (${pct}%)، باقي عليك تروح للبصمة، تبي عنوان المكتب؟`
+  }
+  if (status === 'pending_payment_confirm') {
+    return `طلب ${svc} رقم ${track} بانتظار تأكيد الدفع (${pct}%).`
+  }
+  if (status === 'ready_for_pickup') {
+    return `طلب ${svc} رقم ${track} جاهز للاستلام (${pct}%)، روح للمكتب واستلمه.`
+  }
+  if (status === 'completed') {
+    return `طلب ${svc} رقم ${track} تم بنجاح.`
+  }
+  if (status === 'rejected') {
+    return `طلب ${svc} رقم ${track} مرفوض${latestReq.rejectReason ? '، السبب: ' + latestReq.rejectReason : ''}.`
+  }
+  return `طلب ${svc} رقم ${track} وصل ${pct}%.`
+}
+
+// Handle family check from DB (Golden Rule 4)
+async function handleFamilyCheck(me: { id: string; name: string }): Promise<string> {
+  const family = await db.familyMember.findMany({ where: { userId: me.id } })
+  if (family.length === 0) {
+    return `ما عندك أفراد عائلة مضافين، اضغط على عائلتي في حسابي، وأضفهم، وأنا أشيك عليهم بعدها.`
+  }
+  const today = new Date()
+  const results: string[] = []
+  for (const f of family) {
+    let status = 'تمام'
+    if (f.passportExpiry) {
+      const d = new Date(f.passportExpiry)
+      const diff = Math.ceil((d.getTime() - today.getTime()) / (24 * 60 * 60 * 1000))
+      if (diff < 0) status = 'جواز منتهي'
+      else if (diff <= 30) status = `جواز بتنتهي بعد ${diff} يوم`
+    }
+    results.push(`${f.name}: ${status}`)
+  }
+  const firstName = me.name.split(/\s+/)[0]
+  return `هلا يا ${firstName}، ${results.join('، ')}.`
+}
+
+// Handle doc-check from DB (Golden Rule 3 - wallet cards expiry)
+async function handleDocCheck(me: { id: string; name: string }): Promise<string> {
+  const cards = await db.walletCard.findMany({ where: { userId: me.id } })
+  const today = new Date()
+  const results: string[] = []
+  for (const c of cards) {
+    const labelMap: Record<string, string> = { id_card: 'البطاقة الشخصية', license: 'رخصة القيادة', health: 'البطاقة الصحية' }
+    const label = labelMap[c.type] || c.type
+    if (c.expiry) {
+      const d = new Date(`${c.expiry}-12-31`)
+      const diff = Math.ceil((d.getTime() - today.getTime()) / (24 * 60 * 60 * 1000))
+      if (diff < 0) results.push(`${label} منتهية`)
+      else if (diff <= 30) results.push(`${label} بتنتهي بعد ${diff} يوم`)
+      else results.push(`${label} تمام`)
+    } else {
+      results.push(`${label} تمام`)
+    }
+  }
+  const firstName = me.name.split(/\s+/)[0]
+  return `هلا يا ${firstName}، ${results.join('، ')}.`
+}
+
+// Main rule-based reply (Golden Rules 1-7)
+async function ruleBasedReply(
+  message: string,
+  me: { id: string; name: string; city: string } | null,
+  history: Msg[]
+): Promise<string> {
   const m = message.trim()
   const lower = m.toLowerCase()
+  const firstName = me ? (me.name.split(/\s+/)[0] || 'صديقي') : ''
 
   // Greetings
   if (/^(هلا|مرحبا|السلام|اهلا|أهلا|هاي|hi|hello|السلام عليكم)/i.test(m)) {
-    return `هلا يا ${userName}، اش تبي تنجز اليوم؟ جواز، بطاقة، محل، ضرائب، أو شكوى؟`
+    return `هلا يا ${firstName}، اش تبي تنجز اليوم؟ جواز، بطاقة، محل، ضرائب، أو شكوى؟`
   }
 
-  // Service intents - each asks ONE question only
-  if (m.includes('اشتي اقطع جواز') || (lower.includes('جواز') && !lower.includes('مخالفة') && !lower.includes('سعر') && !lower.includes('وين') && !lower.includes('مكتب'))) {
-    return `تمام، نوع الطلب جديد ولا تجديد ولا بدل فاقد؟`
+  // Thanks
+  if (/(شكرا|شكراً|مشكور|thanks|thank you|يعطيك العافية|يعطيك العافيه)/i.test(m)) {
+    return `العفو يا ${firstName}، أي خدمة أنا جاهز.`
   }
-  if (m.includes('اشتي بطاقة') || (lower.includes('بطاقة') && !lower.includes('سعر') && !lower.includes('وين'))) {
-    return `تمام، نوع الطلب أول مرة ولا تجديد ولا بدل فاقد؟`
+
+  // Price questions - never fabricate (Golden Rule 1)
+  if (asksForPrice(m)) {
+    return `السعر يتم التأكيد من المكتب، بس الإجراءات أونلاين.`
+  }
+
+  // Office location questions - from DB only (Golden Rule 2)
+  if (asksForOffice(m)) {
+    const officeReply = await handleOfficeQuery(m, me?.city)
+    if (officeReply) return officeReply
+  }
+
+  // Requirements questions - Golden Rule 2
+  if (asksForRequirements(m)) {
+    const svc = detectService(m)
+    if (svc && SERVICE_REQUIREMENTS[svc]) {
+      const req = SERVICE_REQUIREMENTS[svc]
+      return `تحتاج: ${req.docs}. المدة: ${req.duration}. ${req.note}.`
+    }
+  }
+
+  // Personal/transactional queries - require login (Golden Rule 1)
+  if (isPersonalQuery(m)) {
+    if (!me) {
+      return `عشان أشيك على معاملتك وأوراقك، سجل دخول أولاً، وبعدها أنا أتابع لك كل شي.`
+    }
+
+    // Request tracking (Golden Rule 3)
+    if (m.includes('وين وصل') || m.includes('معاملتي') || m.includes('طلبي') || lower.includes('وين طلبي')) {
+      return await handleTrackQuery(me)
+    }
+
+    // Family check (Golden Rule 4)
+    if (m.includes('عيال') || m.includes('عائلتي') || (m.includes('شيك') && m.includes('جوازات'))) {
+      return await handleFamilyCheck(me)
+    }
+
+    // Doc check (Golden Rule 3)
+    if (m.includes('شيك على أوراقي') || m.includes('شيك على جوازي') || m.includes('كم باقي على بطاقتي') || m.includes('كم باقي')) {
+      return await handleDocCheck(me)
+    }
+
+    // Renewal requests
+    if (m.includes('جدد')) {
+      const svc = m.includes('جواز') ? 'PASSPORT' : m.includes('بطاقة') ? 'ID-CARD' : m.includes('رخصة') ? 'LICENSE' : null
+      if (svc) {
+        const req = SERVICE_REQUIREMENTS[svc]
+        return `تمام، عشان التجديد تحتاج: ${req.docs}. تبي أبدأ لك الطلب؟`
+      }
+    }
+  }
+
+  // Service request flows - Golden Rule 2 (list requirements first)
+  if (m.includes('اشتي اقطع جواز') || (lower.includes('جواز') && !asksForPrice(m) && !asksForOffice(m) && !asksForRequirements(m) && !isPersonalQuery(m))) {
+    const req = SERVICE_REQUIREMENTS.PASSPORT
+    return `تمام، تحتاج: ${req.docs}. جهزتها؟`
+  }
+  if (m.includes('اشتي بطاقة') || (lower.includes('بطاقة') && !asksForPrice(m) && !asksForOffice(m) && !asksForRequirements(m) && !isPersonalQuery(m))) {
+    const req = SERVICE_REQUIREMENTS['ID-CARD']
+    return `تمام، تحتاج: ${req.docs}. نوع الطلب أول مرة ولا تجديد؟`
   }
   if (m.includes('اشتي افتح محل') || m.includes('سجل تجاري')) {
-    return `تمام، أول شي سدد الضرائب، بعدين السجل التجاري، بعدين رخصة المحل، أنا رتبت لك كل شي، تبي أبدأ لك بالضرائب؟`
+    return `تمام، أول شي سدد الضرائب، بعدين السجل التجاري، بعدين رخصة المحل، تبي أبدأ لك بالضرائب؟`
   }
   if (m.includes('اشتي اسدد ضرايب') || lower.includes('ضرائب') || lower.includes('ضرايب')) {
     return `تمام، اش اسم المحل؟ واش رقم السجل التجاري؟`
@@ -38,25 +271,22 @@ function ruleBasedReply(message: string, userName: string, history: Msg[]): stri
     return `اكتب رقم اللوحة أو انطقه بالصوت، وأنا أجيب لك المخالفات.`
   }
 
-  // Price questions - never fabricate
-  if (lower.includes('سعر') || lower.includes('كم') || lower.includes('رسوم') || lower.includes('تكلفة')) {
-    return `السعر يتم التأكيد من المكتب، بس الإجراءات أونلاين.`
-  }
-
-  // Follow-up flows for passport request type
+  // Follow-up flows
   const lastAssistant = [...history].reverse().find((x) => x.role === 'assistant')
   if (lastAssistant) {
     const last = lastAssistant.content
+    // After asking "جهزتها؟" for passport
+    if (last.includes('جهزتها؟') && last.includes('جواز')) {
+      if (lower.includes('نعم') || lower.includes('اي') || lower.includes('تمام') || lower.includes('جاهز')) {
+        return `تمام، نوع الطلب جديد ولا تجديد ولا بدل فاقد؟`
+      }
+    }
     // After asking request type for passport
-    if (last.includes('جديد ولا تجديد ولا بدل فاقد') && !last.includes('أول مرة')) {
-      return `تمام، اش رقم هويتك؟`
+    if (last.includes('جديد ولا تجديد ولا بدل فاقد')) {
+      return `تمام، عبّيت لك الاستمارة، راجعيها في طلباتي، ورقم طلبك HUK-2026-001`
     }
     // After asking request type for ID card
-    if (last.includes('أول مرة ولا تجديد ولا بدل فاقد')) {
-      return `جهز شهادة الميلاد وفصيلة الدم، وأنا أبدأ لك الطلب.`
-    }
-    // After asking for ID number
-    if (last.includes('رقم هويتك')) {
+    if (last.includes('أول مرة ولا تجديد')) {
       return `تمام، عبّيت لك الاستمارة، راجعيها في طلباتي، ورقم طلبك HUK-2026-001`
     }
     // After asking for shop name
@@ -69,9 +299,9 @@ function ruleBasedReply(message: string, userName: string, history: Msg[]): stri
     }
   }
 
-  // Thanks
-  if (/(شكرا|شكراً|مشكور|thanks|thank you|يعطيك العافية)/i.test(m)) {
-    return `العفو يا ${userName}، أي خدمة أنا جاهز.`
+  // Help
+  if (m.includes('مساعدة') || lower.includes('help') || lower.includes('خدماتكم')) {
+    return `الخدمات: جواز، بطاقة، رخصة، سجل تجاري، مخالفات، ضرائب، شكوى. اضغط على زر منها فوق.`
   }
 
   // 3-strike rule
@@ -79,71 +309,11 @@ function ruleBasedReply(message: string, userName: string, history: Msg[]): stri
     (x) => x.role === 'assistant' && x.content.startsWith('عذراً، ما فهمت')
   ).length
   if (recentFallbacks >= 3) {
-    return `عشان أساعدك بسرعة، اضغط على واحد من الأزرار اللي فوق: جواز، بطاقة، محل، ضرائب، شكوى.`
+    return `عشان أساعدك بسرعة، اضغط على واحد من الأزرار اللي فوق.`
   }
 
   // Default - unclear
   return `عذراً، ما فهمت عليك، ممكن توضح لي؟ تبي جواز، بطاقة، محل، ضرائب، أو شكوى؟`
-}
-
-// Handle special DB-based queries (office locations, family check, doc check)
-async function handleDbQuery(message: string, me: { id: string; name: string; city: string } | null): Promise<string | null> {
-  const m = message.trim()
-  const lower = m.toLowerCase()
-
-  // Office location queries
-  if (lower.includes('وين') && (lower.includes('مكتب') || lower.includes('جواز') || lower.includes('احوال') || lower.includes('مرور'))) {
-    let serviceCode: string | null = null
-    if (lower.includes('جواز')) serviceCode = 'PASSPORT'
-    else if (lower.includes('احوال') || lower.includes('بطاقة')) serviceCode = 'ID-CARD'
-    else if (lower.includes('مرور')) serviceCode = 'TRAFFIC'
-    else if (lower.includes('سجل') || lower.includes('تجاري')) serviceCode = 'BUSINESS'
-
-    if (serviceCode) {
-      // Try to detect city
-      const cities = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز', 'أبين']
-      let city = cities.find((c) => m.includes(c)) || me?.city || 'المكلا'
-      const office = await db.office.findFirst({ where: { serviceCode, city } })
-      if (office) {
-        let reply = `${office.name} - ${office.address}`
-        if (office.manager) reply += ` - المدير: ${office.manager}`
-        if (office.phone && office.phone !== 'يتم التأكيد من المكتب') reply += ` - هاتف: ${office.phone}`
-        else reply += ` - الهاتف: يتم التأكيد من المكتب`
-        return reply
-      }
-    }
-    return `هذه المعلومة يتم التأكيد من المكتب، تبي أرسل لك رقم المكتب؟`
-  }
-
-  // Phone number queries
-  if ((lower.includes('رقم') || lower.includes('هاتف') || lower.includes('جوال')) && lower.includes('مكتب')) {
-    return `رقم المكتب يتم التأكيد من المكتب، تبي أرسل لك الطلب للأدمن؟`
-  }
-
-  // Family/doc check
-  if (m.includes('شيك على أوراقي') || m.includes('شيك على جوازات العيال') || (lower.includes('عيال') && lower.includes('شيك'))) {
-    if (!me) return `سجل دخول عشان أشيك على أوراقك وأوراق عائلتك.`
-    const family = await db.familyMember.findMany({ where: { userId: me.id } })
-    if (family.length === 0) {
-      return `ما عندك أفراد عائلة مضافين، تبي أضيفهم لك؟`
-    }
-    const today = new Date()
-    const results: string[] = []
-    for (const f of family) {
-      if (f.passportExpiry) {
-        const d = new Date(f.passportExpiry)
-        const diff = Math.ceil((d.getTime() - today.getTime()) / (24 * 60 * 60 * 1000))
-        if (diff < 0) results.push(`${f.name}: جواز منتهي`)
-        else if (diff <= 30) results.push(`${f.name}: جواز بتنتهي بعد ${diff} يوم`)
-        else results.push(`${f.name}: جواز تمام`)
-      } else {
-        results.push(`${f.name}: جواز تمام`)
-      }
-    }
-    return `هلا يا ${me.name.split(' ')[0]}، ${results.join('، ')}.`
-  }
-
-  return null
 }
 
 // GET a specific chat with all its messages
@@ -159,7 +329,6 @@ export async function GET(req: NextRequest) {
       where: { id: chatId },
       include: { messages: { orderBy: { createdAt: 'asc' } } },
     })
-    // Ownership check: user owns by userId, guest owns by guestSessionId
     if (!chat) return jsonError('المحادثة غير موجودة', 404)
     if (me && chat.userId !== me.id) return jsonError('المحادثة غير موجودة', 404)
     if (!me && chat.guestSessionId !== guestSessionId) return jsonError('المحادثة غير موجودة', 404)
@@ -169,9 +338,7 @@ export async function GET(req: NextRequest) {
         id: chat.id,
         title: chat.title,
         messages: chat.messages.map((m) => ({
-          id: m.id,
-          role: m.role,
-          content: m.content,
+          id: m.id, role: m.role, content: m.content,
           createdAt: m.createdAt.toISOString(),
         })),
       },
@@ -179,9 +346,7 @@ export async function GET(req: NextRequest) {
   })
 }
 
-// POST send a message - generates reply via LLM (with rule-based fallback),
-// persists user message + assistant reply to DB.
-// Works for both logged-in users (userId) and guests (guestSessionId).
+// POST send a message
 export async function POST(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
@@ -193,9 +358,8 @@ export async function POST(req: NextRequest) {
     if (!message) return jsonError('اكتب رسالة')
 
     const historyArr: Msg[] = Array.isArray(history) ? history : []
-    const userName = me ? (me.name.split(' ')[0] || 'صديقي') : 'صديقي'
 
-    // Ensure we have a chat session; create one if not provided
+    // Ensure chat session exists
     let activeChatId = chatId
     if (!activeChatId) {
       const data: { userId?: string; guestSessionId?: string; title: string } = { title: message.slice(0, 40) }
@@ -208,24 +372,27 @@ export async function POST(req: NextRequest) {
     // Save user message
     await db.chatMessage.create({ data: { chatId: activeChatId, role: 'user', content: message } })
 
-    // 1. Check DB-based queries first (office locations, family check, etc.)
-    const dbReply = await handleDbQuery(message, me ? { id: me.id, name: me.name, city: me.city } : null)
-    let reply = ''
-    if (dbReply) {
-      reply = dbReply
-    } else {
-      // 2. Try LLM enhancement (non-blocking, fallback to rule-based)
+    // Generate reply - rule-based first (handles all Golden Rules with DB lookups)
+    const ruleReply = await ruleBasedReply(
+      message,
+      me ? { id: me.id, name: me.name, city: me.city } : null,
+      historyArr,
+    )
+
+    let reply = ruleReply
+
+    // If the rule-based reply is the "unclear" fallback, try LLM as enhancement
+    if (reply.startsWith('عذراً، ما فهمت')) {
       try {
         const ZAI = (await import('z-ai-web-dev-sdk')).default
         const zai = await ZAI.create()
-        const systemPrompt = `أنت "حكومي"، مساعد خدمات حكومية يمنية. اللهجة اليمنية البسيطة: "تمام، حاضر، أبشر". ${me ? `المواطن اسمه ${me.name} من ${me.city}.` : ''}
+        const systemPrompt = `أنت "حكومي"، وكيل شخصي للخدمات الحكومية اليمنية. اللهجة اليمنية: "تمام، حاضر، أبشر".
 قواعد صارمة:
 - ردك سطر واحد أو سطرين فقط، هادئ ومحترم ومختصر.
-- لا تكرر نفس السؤال أكثر من مرتين.
-- لا تخترع أسعاراً أو أرقام جوال أو عناوين - قل "يتم التأكيد من المكتب".
-- إذا الكلام غير واضح قل: "عذراً، ما فهمت عليك، ممكن توضح لي؟ تبي جواز، بطاقة، محل، ضرائب، أو شكوى؟"
-- أسعار كل الخدمات: "يتم التأكيد من المكتب".
-الخدمات: جواز سفر، بطاقة شخصية، رخصة قيادة، سجل تجاري، مخالفات مرور، سداد الضرائب، وشكاوى/ابتزاز (سرية).`
+- لا تستخدم كلمات AI مثل "بالتأكيد، يسعدني مساعدتك، كمساعد ذكاء اصطناعي".
+- لا تخترع أسعاراً أو أرقام جوال أو عناوين. قل "يتم التأكيد من المكتب".
+- لا تجاوب على بيانات شخصية بدون تسجيل دخول.
+الخدمات: جواز سفر، بطاقة شخصية، رخصة قيادة، سجل تجاري، مخالفات مرور، سداد الضرائب، شكاوى (سرية).`
 
         const completion = await zai.chat.completions.create({
           messages: [
@@ -235,12 +402,12 @@ export async function POST(req: NextRequest) {
           ],
           thinking: { type: 'disabled' },
         })
-        reply = completion.choices[0]?.message?.content || ''
-        if (!reply || reply.trim().length === 0) {
-          reply = ruleBasedReply(message, userName, historyArr)
+        const llmReply = completion.choices[0]?.message?.content || ''
+        if (llmReply && llmReply.trim().length > 0) {
+          reply = llmReply
         }
       } catch {
-        reply = ruleBasedReply(message, userName, historyArr)
+        // keep rule-based fallback
       }
     }
 
@@ -251,7 +418,7 @@ export async function POST(req: NextRequest) {
   })
 }
 
-// DELETE a chat (and all its messages - cascading)
+// DELETE a chat
 export async function DELETE(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
