@@ -54,6 +54,7 @@ export type SafeUser = {
   id: string
   name: string
   phone: string
+  email: string | null
   idNumber: string | null
   city: string
   role: string
@@ -73,6 +74,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
     id: user.id,
     name: user.name,
     phone: user.phone,
+    email: user.email,
     idNumber: user.idNumber,
     city: user.city,
     role: user.role,
@@ -94,6 +96,7 @@ export async function getCurrentUserRaw(): Promise<(SafeUser & { status: string 
     id: user.id,
     name: user.name,
     phone: user.phone,
+    email: user.email,
     idNumber: user.idNumber,
     city: user.city,
     role: user.role,

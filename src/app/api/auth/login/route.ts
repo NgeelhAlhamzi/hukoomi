@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
         id: user.id,
         name: user.name,
         phone: user.phone,
+        email: user.email,
         idNumber: user.idNumber,
         city: user.city,
         role: user.role,

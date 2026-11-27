@@ -474,8 +474,15 @@ export const DEMO_USERS = [
   { name: 'نجيلة أحمد', phone: '777123456', idNumber: '123456789', city: 'المكلا', role: 'citizen', password: 'Najila@2026' },
 ]
 
-// Demo requests removed - app is ready for real use (Section 15)
-export const DEMO_REQUESTS: readonly never[] = [] as const
+// Demo requests removed - app is ready for real use
+export type DemoRequest = {
+  citizenName: string
+  citizenPhone: string
+  serviceCode: string
+  city: string
+  status: string
+}
+export const DEMO_REQUESTS: DemoRequest[] = []
 
 export const CURRENCY = 'ريال'
 

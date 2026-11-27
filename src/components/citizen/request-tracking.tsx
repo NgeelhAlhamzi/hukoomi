@@ -124,15 +124,16 @@ export function RequestTracking() {
     )
   }
 
+  const req = request // non-null alias for TypeScript
   const needsPayment =
-    (request.status === 'pending_payment_confirm' ||
-      request.currentStep?.includes('دفع') ||
-      request.currentStep?.includes('الرسوم')) && !request.paymentConfirmed
+    (req.status === 'pending_payment_confirm' ||
+      req.currentStep?.includes('دفع') ||
+      req.currentStep?.includes('الرسوم')) && !req.paymentConfirmed
 
-  const onlineSteps = request.steps.filter((s) => s.phase === 'online')
-  const inPersonSteps = request.steps.filter((s) => s.phase === 'in_person')
+  const onlineSteps = req.steps.filter((s) => s.phase === 'online')
+  const inPersonSteps = req.steps.filter((s) => s.phase === 'in_person')
 
-  function renderSteps(steps: typeof request.steps, startIndex: number) {
+  function renderSteps(steps: typeof req.steps, startIndex: number) {
     return (
       <ol className="relative space-y-3 pr-2">
         {steps.map((step, i) => (

@@ -21,6 +21,7 @@ export type OfficeDTO = {
   name: string
   city: string
   serviceCode: string
+  serviceName: string
   address: string
   phone: string
   manager: string | null
@@ -80,6 +81,7 @@ export type SafeUserDTO = {
   id: string
   name: string
   phone: string
+  email: string | null
   idNumber: string | null
   city: string
   role: string

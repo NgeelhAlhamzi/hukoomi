@@ -11,7 +11,7 @@ export async function GET() {
     const me = await getCurrentUser()
     if (!me) return jsonError('غير مصرح', 401)
     const complaints = await db.complaint.findMany({
-      where: { OR: [{ userId: me.id }, { phone: me.phone }] },
+      where: { userId: me.id },
       orderBy: { createdAt: 'desc' },
     })
     return json({

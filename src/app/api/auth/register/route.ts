@@ -8,8 +8,8 @@ export const runtime = 'nodejs'
 export async function POST(req: NextRequest) {
   return handleApiError(async () => {
     const body = await req.json()
-    const { name, idNumber, phone, city, password, confirmPassword } = body as {
-      name?: string; idNumber?: string; phone?: string; city?: string; password?: string; confirmPassword?: string
+    const { name, idNumber, phone, email, city, password, confirmPassword } = body as {
+      name?: string; idNumber?: string; phone?: string; email?: string; city?: string; password?: string; confirmPassword?: string
     }
 
     if (!name || !phone || !city || !password) {
@@ -30,11 +30,12 @@ export async function POST(req: NextRequest) {
       return jsonError('هذا الرقم مسجل مسبقاً، سجل دخول أو استخدم رقم ثاني', 409)
     }
 
-    // New citizens go to approval queue (Section 5) - status pending_approval
+    // New citizens go to approval queue - status pending_approval
     const user = await db.user.create({
       data: {
         name: name.trim(),
         phone: phone.trim(),
+        email: email?.trim() || null,
         idNumber: idNumber?.trim() || null,
         city,
         role: 'citizen',
@@ -65,6 +66,7 @@ export async function POST(req: NextRequest) {
         id: user.id,
         name: user.name,
         phone: user.phone,
+        email: user.email,
         idNumber: user.idNumber,
         city: user.city,
         role: user.role,
