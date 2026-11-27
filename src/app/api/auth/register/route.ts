@@ -72,6 +72,7 @@ export async function POST(req: NextRequest) {
         role: user.role,
         status: user.status,
         notificationsEnabled: user.notificationsEnabled,
+        theme: user.theme,
       },
     })
   })

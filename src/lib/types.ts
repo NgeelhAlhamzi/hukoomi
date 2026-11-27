@@ -87,6 +87,7 @@ export type SafeUserDTO = {
   role: string
   status: string
   notificationsEnabled: boolean
+  theme: string
 }
 
 export type ActivityLogDTO = {

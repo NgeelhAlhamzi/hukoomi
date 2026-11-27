@@ -21,6 +21,7 @@ model User {
   passwordHash        String
   status              String   @default("active") // active | suspended
   notificationsEnabled Boolean @default(true)
+  theme               String   @default("light") // light | dark
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 

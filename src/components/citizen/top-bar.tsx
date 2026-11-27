@@ -7,6 +7,8 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
 import { Bell, LogOut, LogIn, User } from 'lucide-react'
+import { ThemeToggle } from '@/components/shared/theme-toggle'
+import { HukoomiLogo } from '@/components/shared/hukoomi-logo'
 
 function getInitials(name: string): string {
   if (!name) return 'ز'
@@ -76,6 +78,8 @@ export function TopBar() {
             {isGuest ? 'ابدأ الخدمة' : firstName}
           </p>
         </div>
+
+        <ThemeToggle />
 
         {!isGuest && (
           <Button

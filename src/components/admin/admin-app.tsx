@@ -29,6 +29,7 @@ import { WaitlistPanel } from '@/components/admin/waitlist-panel'
 import { ComplaintsPanel } from '@/components/admin/complaints-panel'
 import { VotesPanel } from '@/components/admin/votes-panel'
 import { GuestVisitorsPanel } from '@/components/admin/guest-visitors-panel'
+import { ThemeToggle } from '@/components/shared/theme-toggle'
 import {
   LayoutDashboard,
   FileText,
@@ -195,6 +196,7 @@ export function AdminApp() {
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground hidden sm:inline">المدينة الحالية:</span>
               <CitySelector allowAll />
+              <ThemeToggle />
             </div>
           </div>
 

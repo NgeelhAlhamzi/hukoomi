@@ -3,7 +3,6 @@ import { Amiri, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
-// Amiri: authentic Arabic serif for headings (calm, not "AI-looking")
 const amiri = Amiri({
   variable: "--font-amiri",
   subsets: ["arabic", "latin"],
@@ -11,7 +10,6 @@ const amiri = Amiri({
   display: "swap",
 });
 
-// IBM Plex Sans Arabic: clean modern Arabic sans for body text & buttons
 const ibm = IBM_Plex_Sans_Arabic({
   variable: "--font-ibm",
   subsets: ["arabic", "latin"],
@@ -25,7 +23,7 @@ export const metadata: Metadata = {
   keywords: ["حكومي", "Hukoomi", "اليمن", "خدمات حكومية", "جواز سفر", "بطاقة شخصية", "رخصة قيادة"],
   authors: [{ name: "فريق شغف" }],
   icons: {
-    icon: "/logo.svg",
+    icon: "/logo-day.png",
   },
 };
 

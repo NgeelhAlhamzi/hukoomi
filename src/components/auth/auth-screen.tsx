@@ -14,10 +14,12 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { PasswordInput } from '@/components/shared/password-input'
+import { ThemeToggle } from '@/components/shared/theme-toggle'
+import { HukoomiLogo } from '@/components/shared/hukoomi-logo'
 import { useAppStore } from '@/store/use-app-store'
 import { useToast } from '@/hooks/use-toast'
 import { CITIES } from '@/lib/constants'
-import { Loader2, Shield, UserPlus, LogIn, KeyRound } from 'lucide-react'
+import { Loader2, UserPlus, LogIn, KeyRound } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type Mode = 'login' | 'register' | 'forgot'
@@ -120,11 +122,11 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
     <div className={cn(embedded ? '' : 'min-h-screen flex flex-col bg-gradient-to-b from-primary to-[#07261c]')}>
       {/* Header (hidden when embedded) */}
       {!embedded && (
-        <header className="pt-12 pb-6 px-4 text-center">
-          <div className="inline-flex items-center justify-center size-20 rounded-2xl bg-accent/20 border-2 border-accent mb-4">
-            <Shield className="size-10 text-accent" />
+        <header className="pt-12 pb-6 px-4 text-center relative">
+          <div className="absolute top-4 left-4">
+            <ThemeToggle />
           </div>
-          <h1 className="text-4xl font-extrabold text-white">حكومي</h1>
+          <HukoomiLogo size="lg" className="mx-auto mb-2" />
           <p className="text-accent font-semibold mt-1">Hukoomi - خدمات حكومية لليمن</p>
         </header>
       )}

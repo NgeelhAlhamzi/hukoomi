@@ -8,6 +8,7 @@ import { AdminApp } from '@/components/admin/admin-app'
 import { AuthRequiredDialog } from '@/components/shared/auth-required-dialog'
 import { SplashScreen } from '@/components/shared/splash-screen'
 import { PendingApprovalScreen } from '@/components/citizen/pending-approval-screen'
+import { ThemeProvider } from '@/components/shared/theme-provider'
 import { Loader2 } from 'lucide-react'
 
 export default function Home() {
@@ -48,37 +49,51 @@ export default function Home() {
 
   // Splash screen shown on first app open (1.5s timer handled inside SplashScreen)
   if (!splashDone) {
-    return <SplashScreen />
+    return (
+      <ThemeProvider>
+        <SplashScreen />
+      </ThemeProvider>
+    )
   }
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary to-[#07261c]">
-        <div className="text-center space-y-4">
-          <div className="inline-flex items-center justify-center size-20 rounded-2xl bg-accent/20 border-2 border-accent">
-            <Loader2 className="size-10 text-accent animate-spin" />
+      <ThemeProvider>
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-primary to-[#07261c]">
+          <div className="text-center space-y-4">
+            <div className="inline-flex items-center justify-center size-20 rounded-2xl bg-accent/20 border-2 border-accent">
+              <Loader2 className="size-10 text-accent animate-spin" />
+            </div>
+            <p className="text-white font-semibold">جاري التحميل...</p>
           </div>
-          <p className="text-white font-semibold">جاري التحميل...</p>
         </div>
-      </div>
+      </ThemeProvider>
     )
   }
 
   // Pending approval: show waiting screen instead of citizen/admin apps
   if (pendingApproval) {
-    return <PendingApprovalScreen />
+    return (
+      <ThemeProvider>
+        <PendingApprovalScreen />
+      </ThemeProvider>
+    )
   }
 
   // Logged-in admin -> admin app
   if (user && user.role.startsWith('admin_')) {
-    return <AdminApp />
+    return (
+      <ThemeProvider>
+        <AdminApp />
+      </ThemeProvider>
+    )
   }
 
   // Logged-in citizen OR guest citizen -> citizen app
   return (
-    <>
+    <ThemeProvider>
       <CitizenApp />
       <AuthRequiredDialog />
-    </>
+    </ThemeProvider>
   )
 }
