@@ -3,19 +3,11 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from '@/store/use-app-store'
 import { CitySelector } from '@/components/shared/city-selector'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
-import { Bell, LogOut, LogIn, User } from 'lucide-react'
+import { Bell, LogOut, LogIn } from 'lucide-react'
 import { ThemeToggle } from '@/components/shared/theme-toggle'
 import { HukoomiLogo } from '@/components/shared/hukoomi-logo'
-
-function getInitials(name: string): string {
-  if (!name) return 'ز'
-  const parts = name.trim().split(/\s+/)
-  if (parts.length === 1) return parts[0].slice(0, 1)
-  return (parts[0].slice(0, 1) || '') + (parts[1]?.slice(0, 1) || '')
-}
 
 export function TopBar() {
   const user = useAppStore((s) => s.user)
@@ -60,34 +52,24 @@ export function TopBar() {
 
   return (
     <header className="sticky top-0 z-40 bg-primary text-primary-foreground shadow-md">
-      <div className="mx-auto max-w-5xl px-4 py-3 flex items-center gap-3">
-        <Avatar className="size-10 border-2 border-accent">
-          <AvatarFallback className="bg-accent text-primary font-bold">
-            {isGuest ? (
-              <User className="size-5" />
-            ) : (
-              getInitials(user?.name || '')
-            )}
-          </AvatarFallback>
-        </Avatar>
-        <div className="flex-1 min-w-0">
-          <p className="text-xs opacity-80 leading-tight">
-            {isGuest ? 'مرحباً بك في حكومي' : 'مرحباً بك،'}
-          </p>
-          <p className="text-sm font-bold leading-tight truncate">
-            {isGuest ? 'ابدأ الخدمة' : firstName}
-          </p>
-        </div>
+      <div className="mx-auto max-w-5xl px-4 py-2 flex items-center gap-2">
+        {/* Logo - 48px, no background */}
+        <HukoomiLogo size="sm" className="h-12 w-12 shrink-0" />
 
+        {/* Spacer */}
+        <div className="flex-1" />
+
+        {/* Theme toggle */}
         <ThemeToggle />
 
+        {/* Notifications (logged-in only) */}
         {!isGuest && (
           <Button
             type="button"
             variant="ghost"
             size="icon"
             onClick={() => setCitizenView('notifications')}
-            className="relative text-primary-foreground hover:bg-primary-foreground/10 size-10"
+            className="relative text-primary-foreground hover:bg-primary-foreground/10 size-9"
             aria-label="الإشعارات"
           >
             <Bell className="size-5" />
@@ -99,12 +81,13 @@ export function TopBar() {
           </Button>
         )}
 
+        {/* Login / Logout */}
         {isGuest ? (
           <Button
             type="button"
             variant="default"
             onClick={() => requireAuth('سجل دخول عشان تكمل طلبك')}
-            className="bg-accent text-primary hover:bg-accent/90 h-10 px-3"
+            className="bg-accent text-primary hover:bg-accent/90 h-9 px-3 text-sm"
           >
             <LogIn className="size-4" /> دخول
           </Button>
@@ -114,7 +97,7 @@ export function TopBar() {
             variant="ghost"
             size="icon"
             onClick={handleLogout}
-            className="text-primary-foreground hover:bg-primary-foreground/10 size-10"
+            className="text-primary-foreground hover:bg-primary-foreground/10 size-9"
             aria-label="تسجيل الخروج"
           >
             <LogOut className="size-5" />
@@ -122,9 +105,18 @@ export function TopBar() {
         )}
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 pb-2">
-        <div className="flex items-center justify-between gap-2 bg-primary-foreground/10 rounded-lg px-3 py-1.5">
-          <span className="text-xs text-primary-foreground/90 font-medium">مدينتك الحالية</span>
+      {/* Welcome + City selector row */}
+      <div className="mx-auto max-w-5xl px-4 pb-2 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs opacity-80 leading-tight">
+            {isGuest ? 'مرحباً بك في حكومي' : 'مرحباً بك،'}
+          </p>
+          <p className="text-sm font-bold leading-tight truncate">
+            {isGuest ? 'ابدأ الخدمة' : firstName}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 bg-primary-foreground/10 rounded-lg px-3 py-1">
+          <span className="text-xs text-primary-foreground/90 font-medium">مدينتك</span>
           <div className="[&>button]:bg-primary-foreground [&>button]:text-primary [&>button]:border-transparent">
             <CitySelector />
           </div>

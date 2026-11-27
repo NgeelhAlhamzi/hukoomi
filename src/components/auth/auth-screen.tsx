@@ -126,7 +126,7 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
           <div className="absolute top-4 left-4">
             <ThemeToggle />
           </div>
-          <HukoomiLogo size="lg" className="mx-auto mb-2" />
+          <HukoomiLogo size="md" className="mx-auto mb-2 h-14 w-14" />
           <p className="text-accent font-semibold mt-1">Hukoomi - خدمات حكومية لليمن</p>
         </header>
       )}

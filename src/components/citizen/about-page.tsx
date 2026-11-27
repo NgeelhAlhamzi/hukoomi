@@ -4,7 +4,6 @@ import { TEAM_MEMBERS } from '@/lib/constants'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/use-app-store'
-import { HukoomiLogo } from '@/components/shared/hukoomi-logo'
 import { ArrowRight, Mail, Linkedin, Heart, Sparkles, Target, Eye, Zap, LineChart, MessageSquareHeart, Map } from 'lucide-react'
 
 const FIRST_LETTER: Record<string, string> = {
@@ -26,7 +25,6 @@ export function AboutPage() {
       {/* Header */}
       <Card className="bg-primary text-primary-foreground border-accent/40 rounded-2xl overflow-hidden">
         <CardContent className="p-6 text-center space-y-3">
-          <HukoomiLogo size="lg" className="mx-auto mb-2" />
           <h1 className="text-2xl sm:text-3xl font-extrabold leading-tight">
             فريق شغف - Shaghaf Team
           </h1>

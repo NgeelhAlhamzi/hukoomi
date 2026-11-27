@@ -6,7 +6,6 @@ import type { ServiceDTO, OfficeDTO } from '@/lib/types'
 import { SERVICE_STEPS } from '@/lib/types'
 import { ServiceIcon } from '@/components/shared/service-icon'
 import { OfficeInfoBoxes } from '@/components/shared/office-info-boxes'
-import { HukoomiLogo } from '@/components/shared/hukoomi-logo'
 import { Footer } from '@/components/layout/footer'
 import { VotingSection } from '@/components/citizen/voting-section'
 import { Button } from '@/components/ui/button'
@@ -91,11 +90,6 @@ export function CitizenHome() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-4 space-y-6">
-      {/* Logo */}
-      <div className="flex justify-center py-2">
-        <HukoomiLogo size="md" />
-      </div>
-
       {/* Search */}
       <div className="relative">
         <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
