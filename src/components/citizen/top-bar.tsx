@@ -52,12 +52,20 @@ export function TopBar() {
 
   return (
     <header className="sticky top-0 z-40 bg-primary text-primary-foreground shadow-md">
-      <div className="mx-auto max-w-5xl px-4 py-2 flex items-center gap-2">
-        {/* Logo - 48px, no background */}
-        <HukoomiLogo size="sm" className="h-12 w-12 shrink-0" />
+      {/* Single header row: [logo] [welcome] [theme] [login/logout] */}
+      <div className="mx-auto max-w-5xl px-4 py-2 flex items-center gap-3">
+        {/* Circular logo - 52px */}
+        <HukoomiLogo size="sm" />
 
-        {/* Spacer */}
-        <div className="flex-1" />
+        {/* Welcome text */}
+        <div className="flex-1 min-w-0">
+          <p className="text-xs opacity-80 leading-tight">
+            {isGuest ? 'مرحباً بك في حكومي' : 'مرحباً بك،'}
+          </p>
+          <p className="text-sm font-bold leading-tight truncate">
+            {isGuest ? 'ابدأ الخدمة' : firstName}
+          </p>
+        </div>
 
         {/* Theme toggle */}
         <ThemeToggle />
@@ -105,17 +113,9 @@ export function TopBar() {
         )}
       </div>
 
-      {/* Welcome + City selector row */}
-      <div className="mx-auto max-w-5xl px-4 pb-2 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs opacity-80 leading-tight">
-            {isGuest ? 'مرحباً بك في حكومي' : 'مرحباً بك،'}
-          </p>
-          <p className="text-sm font-bold leading-tight truncate">
-            {isGuest ? 'ابدأ الخدمة' : firstName}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 bg-primary-foreground/10 rounded-lg px-3 py-1">
+      {/* City selector - separate row under header */}
+      <div className="mx-auto max-w-5xl px-4 pb-2">
+        <div className="flex items-center justify-end gap-2 bg-primary-foreground/10 rounded-lg px-3 py-1">
           <span className="text-xs text-primary-foreground/90 font-medium">مدينتك</span>
           <div className="[&>button]:bg-primary-foreground [&>button]:text-primary [&>button]:border-transparent">
             <CitySelector />
