@@ -29,20 +29,20 @@ function TypeTag({ type }: { type: ServiceDTO['type'] }) {
 function StepStatus({ status }: { status: 'done' | 'in_progress' | 'pending' }) {
   if (status === 'done') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-100 border border-green-300 rounded-full px-2 py-0.5">
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B3D2E] bg-[#E8F5E9] border border-[#A5D6A7] rounded-full px-2 py-0.5">
         <CheckCircle2 className="size-3.5" /> تم
       </span>
     )
   }
   if (status === 'in_progress') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-yellow-700 bg-yellow-100 border border-yellow-300 rounded-full px-2 py-0.5">
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B3D2E] bg-[#D4AF37] border border-[#D4AF37] rounded-full px-2 py-0.5">
         <Loader2 className="size-3.5 animate-spin" /> جاري
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground bg-muted border border-border rounded-full px-2 py-0.5">
+    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#666666] bg-[#E0E0E0] border border-[#CCCCCC] rounded-full px-2 py-0.5">
       <CircleDashed className="size-3.5" /> بانتظارك
     </span>
   )

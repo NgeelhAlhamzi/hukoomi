@@ -46,29 +46,28 @@
 
 :root {
   --radius: 0.75rem;
-  /* Calm Yemeni palette: dark green primary, white cards for max text contrast,
-     muted gold accents, near-black text, warm gray secondary text, warm beige app background */
-  --background: #FAF9F6;        /* warm beige app background */
-  --foreground: #1A1A1A;        /* near-black text */
-  --card: #ffffff;              /* white card background for best contrast */
-  --card-foreground: #1A1A1A;
+  /* Fixed colors - no dark mode */
+  --background: #F5F5F5;        /* page background */
+  --foreground: #0B3D2E;        /* dark green text */
+  --card: #FFFFFF;              /* white cards */
+  --card-foreground: #0B3D2E;
   --popover: #ffffff;
-  --popover-foreground: #1A1A1A;
-  --primary: #0B3D2E;           /* dark green - headings & main buttons */
-  --primary-foreground: #ffffff;
-  --secondary: #F5F5F5;         /* light gray secondary */
+  --popover-foreground: #0B3D2E;
+  --primary: #0B3D2E;           /* dark green - header, main cards */
+  --primary-foreground: #FFFFFF;
+  --secondary: #F5F5F5;
   --secondary-foreground: #0B3D2E;
   --muted: #F5F5F5;
-  --muted-foreground: #4A4A4A;  /* darker gray for readability */
-  --accent: #C9A227;            /* muted gold - use ONLY on dark backgrounds */
-  --accent-foreground: #0B3D2E;
+  --muted-foreground: #666666;
+  --accent: #D4AF37;            /* gold #D4AF37 - buttons, highlights */
+  --accent-foreground: #0B3D2E; /* gold button text = dark green */
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: #e5e7eb;
   --input: #e5e7eb;
-  --ring: #C9A227;
+  --ring: #D4AF37;
   --chart-1: #0B3D2E;
-  --chart-2: #C9A227;
+  --chart-2: #D4AF37;
   --chart-3: #1b5e3f;
   --chart-4: #8a7218;
   --chart-5: #6B6B6B;
@@ -79,28 +78,7 @@
   --sidebar-accent: #F5F5F5;
   --sidebar-accent-foreground: #0B3D2E;
   --sidebar-border: #e5e7eb;
-  --sidebar-ring: #C9A227;
-}
-
-.dark {
-  --background: #0B3D2E;
-  --foreground: #FFFFFF;
-  --card: #134E3A;
-  --card-foreground: #FFFFFF;
-  --popover: #0B3D2E;
-  --popover-foreground: #FFFFFF;
-  --primary: #D4AF37;
-  --primary-foreground: #0B3D2E;
-  --secondary: #134E3A;
-  --secondary-foreground: #FFFFFF;
-  --muted: #134E3A;
-  --muted-foreground: #b8c4be;
-  --accent: #C9A227;
-  --accent-foreground: #0B3D2E;
-  --destructive: #ef4444;
-  --border: rgba(255,255,255,0.1);
-  --input: rgba(255,255,255,0.15);
-  --ring: #C9A227;
+  --sidebar-ring: #D4AF37;
 }
 
 @layer base {

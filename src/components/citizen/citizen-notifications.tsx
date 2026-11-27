@@ -9,8 +9,9 @@ import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import {
   CheckCircle2, XCircle, Clock, PackageCheck, Coins, Bell, CheckCheck,
-  BellOff,
+  BellOff, ArrowRight,
 } from 'lucide-react'
+import { useAppStore } from '@/store/use-app-store'
 
 const TYPE_META: Record<string, { icon: typeof Bell; color: string; bg: string }> = {
   accepted: { icon: CheckCircle2, color: 'text-green-700', bg: 'bg-green-100' },
@@ -91,6 +92,9 @@ export function CitizenNotifications() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-4">
+      <Button variant="ghost" onClick={() => useAppStore.getState().setCitizenView('home')} className="h-9 -mr-2 mb-1">
+        <ArrowRight className="size-4" /> رجوع
+      </Button>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold text-primary">الإشعارات</h1>
         <Button

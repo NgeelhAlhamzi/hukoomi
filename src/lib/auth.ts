@@ -60,7 +60,7 @@ export type SafeUser = {
   role: string
   status: string
   notificationsEnabled: boolean
-  theme: string
+  theme?: string
 }
 
 export async function getCurrentUser(): Promise<SafeUser | null> {

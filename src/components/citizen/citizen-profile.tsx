@@ -37,11 +37,13 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { PasswordInput } from '@/components/shared/password-input'
 import { FamilySection } from '@/components/citizen/family-section'
+import { ComplaintsPage } from '@/components/citizen/complaints-page'
 import { CITIES, ROLE_LABELS } from '@/lib/constants'
 import {
   Pencil, KeyRound, Bell, LogOut, Trash2, Lock, Phone, MapPin, User as UserIcon,
   Hash, Loader2, ShieldCheck,
 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 function getInitials(name: string): string {
   if (!name) return 'م'
@@ -56,6 +58,7 @@ export function CitizenProfile() {
   const logout = useAppStore((s) => s.logout)
   const { toast } = useToast()
 
+  const [activeTab, setActiveTab] = useState<'data' | 'complaints' | 'settings'>('data')
   const [editOpen, setEditOpen] = useState(false)
   const [pwdOpen, setPwdOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -207,6 +210,36 @@ export function CitizenProfile() {
         </CardContent>
       </Card>
 
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-border">
+        {([
+          { key: 'data', label: 'بياناتي' },
+          { key: 'complaints', label: 'شكاواي' },
+          { key: 'settings', label: 'إعدادات' },
+        ] as const).map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            className={cn(
+              'px-4 py-2 text-sm font-semibold border-b-2 transition-colors -mb-px',
+              activeTab === tab.key
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-primary'
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {activeTab === 'complaints' && (
+        <ComplaintsPage />
+      )}
+
+      {activeTab === 'data' && (
+        <>
+
       {/* Info grid */}
       <Card className="bg-white">
         <CardContent className="p-4 space-y-3">
@@ -345,6 +378,40 @@ export function CitizenProfile() {
           </button>
         </CardContent>
       </Card>
+      </>
+      )}
+
+      {/* Settings tab */}
+      {activeTab === 'settings' && (
+        <Card className="bg-white">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between p-3 bg-secondary rounded-lg">
+              <div className="flex items-center gap-3">
+                <span className="flex items-center justify-center size-9 rounded-lg bg-primary/10 shrink-0">
+                  <Bell className="size-4 text-primary" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-primary">الإشعارات</p>
+                  <p className="text-xs text-muted-foreground">تفعيل أو إيقاف الإشعارات</p>
+                </div>
+              </div>
+              <Switch checked={notifEnabled} onCheckedChange={toggleNotifications} />
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-secondary transition-colors text-right"
+            >
+              <span className="flex items-center justify-center size-9 rounded-lg bg-primary/10 shrink-0">
+                <LogOut className="size-4 text-primary" />
+              </span>
+              <span className="flex-1">
+                <span className="block text-sm font-semibold text-primary">تسجيل خروج</span>
+              </span>
+            </button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Edit dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>

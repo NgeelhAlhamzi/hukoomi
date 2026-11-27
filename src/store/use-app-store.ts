@@ -12,7 +12,6 @@ type AppState = {
   loading: boolean
   pendingApproval: boolean
   rejected: boolean
-  theme: 'light' | 'dark'
   citizenView: CitizenView
   adminView: AdminView
   selectedServiceCode: string | null
@@ -33,18 +32,15 @@ type AppState = {
   requireAuth: (reason?: string) => void
   clearAuthRequirement: () => void
   setSplashDone: (b: boolean) => void
-  setTheme: (t: 'light' | 'dark') => void
-  toggleTheme: () => void
   logout: () => void
 }
 
-export const useAppStore = create<AppState>((set, get) => ({
+export const useAppStore = create<AppState>((set) => ({
   user: null,
   isGuest: true,
   loading: true,
   pendingApproval: false,
   rejected: false,
-  theme: 'light',
   citizenView: 'home',
   adminView: 'dashboard',
   selectedServiceCode: null,
@@ -52,7 +48,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   city: 'المكلا',
   authRequiredReason: null,
   splashDone: false,
-  setUser: (u) => set({ user: u, loading: false, isGuest: false, authRequiredReason: null, theme: u?.theme === 'dark' ? 'dark' : 'light' }),
+  setUser: (u) => set({ user: u, loading: false, isGuest: false, authRequiredReason: null }),
   setGuest: (g) => set({ isGuest: g }),
   setLoading: (b) => set({ loading: b }),
   setPendingApproval: (b) => set({ pendingApproval: b, loading: false }),
@@ -65,7 +61,5 @@ export const useAppStore = create<AppState>((set, get) => ({
   requireAuth: (reason) => set({ authRequiredReason: reason || 'سجل دخول عشان تكمل طلبك' }),
   clearAuthRequirement: () => set({ authRequiredReason: null }),
   setSplashDone: (b) => set({ splashDone: b }),
-  setTheme: (t) => set({ theme: t }),
-  toggleTheme: () => set({ theme: get().theme === 'dark' ? 'light' : 'dark' }),
-  logout: () => set({ user: null, isGuest: true, citizenView: 'home', adminView: 'dashboard', selectedServiceCode: null, selectedRequestId: null, authRequiredReason: null, pendingApproval: false, rejected: false, theme: 'light' }),
+  logout: () => set({ user: null, isGuest: true, citizenView: 'home', adminView: 'dashboard', selectedServiceCode: null, selectedRequestId: null, authRequiredReason: null, pendingApproval: false, rejected: false }),
 }))

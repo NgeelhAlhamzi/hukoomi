@@ -16,7 +16,7 @@ import { AboutPage } from '@/components/citizen/about-page'
 import { ComplaintsPage } from '@/components/citizen/complaints-page'
 import { AssistantPage } from '@/components/citizen/assistant-page'
 
-const NAV_VIEWS = ['home', 'requests', 'assistant', 'wallet', 'profile', 'complaints'] as const
+const NAV_VIEWS = ['home', 'requests', 'assistant', 'wallet', 'profile'] as const
 
 export function CitizenApp() {
   const citizenView = useAppStore((s) => s.citizenView)

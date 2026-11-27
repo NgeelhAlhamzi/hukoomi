@@ -38,11 +38,11 @@ export const USER_STATUS_LABELS: Record<string, string> = {
 }
 
 export const STATUS_COLORS: Record<string, string> = {
-  reviewing: 'bg-yellow-100 text-yellow-800 border-yellow-300',
-  pending_fingerprint: 'bg-orange-100 text-orange-800 border-orange-300',
-  pending_payment_confirm: 'bg-blue-100 text-blue-800 border-blue-300',
-  ready_for_pickup: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-  completed: 'bg-green-100 text-green-800 border-green-300',
+  reviewing: 'bg-accent text-primary border-accent',           // gold bg, green text
+  pending_fingerprint: 'bg-accent text-primary border-accent', // gold bg, green text
+  pending_payment_confirm: 'bg-accent text-primary border-accent',
+  ready_for_pickup: 'bg-[#E8F5E9] text-[#0B3D2E] border-[#A5D6A7]', // light green bg
+  completed: 'bg-[#E8F5E9] text-[#0B3D2E] border-[#A5D6A7]',  // light green bg
   rejected: 'bg-red-100 text-red-800 border-red-300',
 }
 

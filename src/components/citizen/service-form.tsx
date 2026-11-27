@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useAppStore } from '@/store/use-app-store'
 import type { ServiceDTO } from '@/lib/types'
 import { ServiceIcon } from '@/components/shared/service-icon'
@@ -123,11 +123,42 @@ function FileUploadField({
   onChange: (file: File | null) => void
 }) {
   const [fileName, setFileName] = useState<string | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    setError(null)
     const file = e.target.files?.[0] || null
-    setFileName(file?.name || null)
+    if (!file) return
+    // Validate type
+    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+      setError('نوع الملف غير مدعوم. اختر صورة أو PDF')
+      return
+    }
+    // Validate size (10MB max)
+    if (file.size > 10 * 1024 * 1024) {
+      setError('حجم الملف كبير. الحد الأقصى 10 ميجابايت')
+      return
+    }
+    setFileName(file.name)
     onChange(file)
+    // Preview for images
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader()
+      reader.onload = () => setPreview(reader.result as string)
+      reader.readAsDataURL(file)
+    } else {
+      setPreview(null)
+    }
+  }
+
+  function clearFile() {
+    setFileName(null)
+    setPreview(null)
+    setError(null)
+    onChange(null)
+    if (inputRef.current) inputRef.current.value = ''
   }
 
   return (
@@ -136,7 +167,21 @@ function FileUploadField({
         {field.label}
         {field.required && <span className="text-destructive">*</span>}
       </Label>
-      <label className="flex items-center gap-2 p-3 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition bg-white">
+
+      {/* Hidden input - triggered by button click */}
+      <input
+        ref={inputRef}
+        type="file"
+        className="hidden"
+        onChange={handleFile}
+        accept="image/*,application/pdf"
+      />
+
+      {/* Upload area */}
+      <div
+        onClick={() => inputRef.current?.click()}
+        className="flex items-center gap-2 p-3 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition bg-white"
+      >
         <div className="size-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
           {fileName ? <FileCheck2 className="size-5 text-green-600" /> : <Upload className="size-5 text-primary" />}
         </div>
@@ -148,15 +193,34 @@ function FileUploadField({
         {fileName && (
           <button
             type="button"
-            onClick={(e) => { e.preventDefault(); setFileName(null); onChange(null) }}
+            onClick={(e) => { e.stopPropagation(); clearFile() }}
             className="size-7 rounded-full bg-destructive/10 text-destructive flex items-center justify-center shrink-0 hover:bg-destructive hover:text-white transition"
             aria-label="حذف الملف"
           >
             <X className="size-4" />
           </button>
         )}
-      </label>
-      <input type="file" className="hidden" onChange={handleFile} accept="image/*,.pdf" />
+      </div>
+
+      {/* Image preview */}
+      {preview && (
+        <div className="mt-2 relative">
+          <img src={preview} alt="معاينة" className="max-h-32 rounded-lg border border-border object-contain" />
+          <button
+            type="button"
+            onClick={clearFile}
+            className="absolute top-1 left-1 size-6 rounded-full bg-destructive text-white flex items-center justify-center text-xs"
+            aria-label="حذف"
+          >
+            <X className="size-3" />
+          </button>
+        </div>
+      )}
+
+      {/* Error message */}
+      {error && (
+        <p className="text-xs text-destructive font-medium">{error}</p>
+      )}
     </div>
   )
 }
@@ -264,10 +328,11 @@ export function ServiceForm() {
 
       if (draft) {
         toast({ title: 'تم حفظ المسودة بنجاح ✓', description: `رقم المتابعة: ${data.trackingNumber}` })
+        // Stay on same page for drafts - do NOT navigate away
       } else {
         toast({ title: 'تم إرسال طلبك بنجاح ✓', description: `رقم الطلب: ${data.trackingNumber}` })
+        selectRequest(data.id)
       }
-      selectRequest(data.id)
     } catch (e) {
       toast({ title: 'خطأ', description: (e as Error).message, variant: 'destructive' })
     } finally {

@@ -1,6 +1,5 @@
 'use client'
 
-import { useAppStore } from '@/store/use-app-store'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -10,13 +9,10 @@ type Props = {
 
 /**
  * Hukoomi logo - displayed inside a circular green frame.
- * Uses the uploaded logo images (logo-day.png / logo-night.png).
- * The circle is #0B3D2E with the logo inside, no white square background.
+ * Uses the uploaded logo image (logo-day.png).
+ * No dark mode - single logo always.
  */
 export function HukoomiLogo({ className, size = 'md' }: Props) {
-  const theme = useAppStore((s) => s.theme)
-  const logoSrc = theme === 'dark' ? '/logo-night.png' : '/logo-day.png'
-
   const circleSize = size === 'sm' ? 'size-[52px]' : size === 'lg' ? 'size-20' : 'size-14'
 
   return (
@@ -28,7 +24,7 @@ export function HukoomiLogo({ className, size = 'md' }: Props) {
       )}
     >
       <img
-        src={logoSrc}
+        src="/logo-day.png"
         alt="حكومي - Hukoomi"
         className="w-full h-full object-cover"
       />
