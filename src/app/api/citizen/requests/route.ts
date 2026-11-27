@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     const tracking = `${prefix}${seq}`
 
     const stepsDef = SERVICE_STEPS[serviceCode]
-    const status = 'reviewing'
+    const status = draft ? 'draft' : 'reviewing'
     const firstStep = draft ? 'مسودة' : (stepsDef.online[0] ?? 'قيد المراجعة')
     const progress = draft ? 5 : 20
 
