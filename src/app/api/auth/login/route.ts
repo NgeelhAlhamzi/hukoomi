@@ -1,57 +1,77 @@
-import { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
-import { verifyPassword, generateToken, setSessionCookie } from '@/lib/auth'
-import { json, jsonError, handleApiError, rateLimited, recordLoginAttempt } from '@/lib/api'
+import { createAdminClient } from '@/lib/supabase'
+import { NextRequest, NextResponse } from 'next/server'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// ============================================================
+// API ROUTE: /api/auth/login
+// Looks up user by phone/email/username, then signs in with Supabase Auth
+// ============================================================
 
 export async function POST(req: NextRequest) {
-  return handleApiError(async () => {
+  try {
     const body = await req.json()
     const { phone, password } = body as { phone?: string; password?: string }
-    if (!phone || !password) return jsonError('أدخل رقم الجوال وكلمة المرور')
 
-    if (await rateLimited(phone)) {
-      return jsonError('حاول بعد دقيقة', 429)
-    }
-
-    const user = await db.user.findUnique({ where: { phone: phone.trim() } })
-    if (!user || !verifyPassword(password, user.passwordHash)) {
-      await recordLoginAttempt(phone, false)
-      return jsonError('رقم الجوال أو كلمة المرور غير صحيحة', 401)
-    }
-    // Approval-queue states (Section 5)
-    if (user.status === 'pending_approval') {
-      return jsonError('حسابك في قائمة الانتظار، بانتظار موافقة الأدمن العام', 403)
-    }
-    if (user.status === 'rejected') {
-      return jsonError('حسابك مرفوض، تواصل مع الأدمن', 403)
-    }
-    if (user.status === 'suspended') {
-      return jsonError('هذا الحساب موقوف. تواصل مع الإدارة', 403)
+    if (!phone || !password) {
+      return NextResponse.json({ error: 'أدخل رقم الجوال وكلمة المرور' }, { status: 400 })
     }
 
-    await recordLoginAttempt(phone, true)
-    const token = generateToken(user.id)
-    await setSessionCookie(token)
-    await db.activityLog.create({
-      data: { userId: user.id, action: 'login', details: `دخول ${user.role}` },
+    const supabase = createAdminClient()
+
+    // Find user by phone, email, or username
+    const { data: userRow, error: lookupError } = await supabase
+      .from('users')
+      .select('id, email, phone, full_name, role, status, department, city')
+      .or(`phone.eq.${phone.trim()},email.eq.${phone.trim().toLowerCase()},username.eq.${phone.trim()}`)
+      .limit(1)
+      .single()
+
+    if (lookupError || !userRow) {
+      return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
+    }
+
+    // Check status
+    if (userRow.status === 'pending_approval') {
+      return NextResponse.json({ error: 'حسابك في قائمة الانتظار، بانتظار موافقة الأدمن العام' }, { status: 403 })
+    }
+    if (userRow.status === 'rejected') {
+      return NextResponse.json({ error: 'حسابك مرفوض، تواصل مع الأدمن' }, { status: 403 })
+    }
+    if (userRow.status === 'suspended') {
+      return NextResponse.json({ error: 'هذا الحساب موقوف. تواصل مع الإدارة' }, { status: 403 })
+    }
+
+    // Verify password with Supabase Auth
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email: userRow.email,
+      password,
     })
 
-    return json({
+    if (authError || !authData.user) {
+      return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
+    }
+
+    // Log activity
+    await supabase.from('activity_logs').insert({
+      user_id: userRow.id,
+      action: 'login',
+      details: `دخول ${userRow.role}`,
+    })
+
+    return NextResponse.json({
       user: {
-        id: user.id,
-        name: user.name,
-        phone: user.phone,
-        email: user.email,
-        idNumber: user.idNumber,
-        city: user.city,
-        role: user.role,
-        status: user.status,
-        notificationsEnabled: user.notificationsEnabled,
-        theme: user.theme,
+        id: userRow.id,
+        name: userRow.full_name,
+        phone: userRow.phone,
+        email: userRow.email,
+        role: userRow.role,
+        status: userRow.status,
+        department: userRow.department,
+        city: userRow.city,
       },
+      session: authData.session,
     })
-  })
+  } catch (e) {
+    console.error('Login error:', e)
+    return NextResponse.json({ error: 'حدث خطأ في الاتصال، حاول مرة أخرى' }, { status: 500 })
+  }
 }
