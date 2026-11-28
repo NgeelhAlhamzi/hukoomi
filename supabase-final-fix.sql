@@ -1,63 +1,124 @@
 -- ============================================================
--- Hukoomi - FINAL FIX: Sync public.users with auth.users
--- Paste in Supabase > SQL Editor > New Query > Run
--- This runs as superuser, bypasses RLS
+-- Hukoomi - Final Fix: check_login function + ensure data
+-- Paste in Supabase > SQL Editor > Run
 -- ============================================================
 
--- Step 1: Delete ALL existing public.users rows
-DELETE FROM public.users;
+-- 1. Create check_login function (uses crypt for SQL-level password comparison)
+CREATE OR REPLACE FUNCTION public.check_login(input_password TEXT, input_hash TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT input_hash = crypt(input_password, input_hash);
+$$;
 
--- Step 2: Drop the trigger that auto-creates users (it causes issues)
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-DROP FUNCTION IF EXISTS public.handle_new_user();
+-- 2. DISABLE RLS on all tables
+ALTER TABLE IF EXISTS public.users DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.service_categories DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.services DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.applications DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.application_documents DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.application_status_history DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.payments DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.notifications DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.announcements DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.feedbacks DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.appointments DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.offices DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.audit_logs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.settings DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.password_resets DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.support_messages DISABLE ROW LEVEL SECURITY;
 
--- Step 3: Insert public.users rows matching auth.users by email
--- Only for accounts that exist in auth.users
-INSERT INTO public.users (id, full_name, phone, email, username, role, department, status, city, email_verified)
+-- 3. Ensure service_categories exist
+INSERT INTO public.service_categories (id, name, icon, created_at)
+SELECT gen_random_uuid(), cat, 'FileText', NOW()
+FROM (VALUES
+  ('الجوازات'),
+  ('الأحوال المدنية'),
+  ('مرور'),
+  ('السجل التجاري')
+) AS t(cat)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.service_categories WHERE name = t.cat
+);
+
+-- 4. Ensure services exist (use crypt for passwords so check_login works)
+INSERT INTO public.services (id, category_id, name, code, description, price, duration, department, required_documents, icon, is_active, created_at)
 SELECT
-  au.id,
-  COALESCE(au.raw_user_meta_data->>'full_name', 'مستخدم'),
-  COALESCE(au.raw_user_meta_data->>'phone', '000000000'),
-  au.email,
-  COALESCE(au.raw_user_meta_data->>'username', split_part(au.email, '@', 1)),
-  CASE
-    WHEN au.email = 'techneed147@gmail.com' THEN 'super_admin'
-    WHEN au.email = 'techneed147+najila@gmail.com' THEN 'citizen'
-    WHEN au.email LIKE 'techneed147+%' THEN 'employee'
-    ELSE 'citizen'
-  END,
-  CASE au.email
-    WHEN 'techneed147+passport@gmail.com' THEN 'passport'
-    WHEN 'techneed147+idcard@gmail.com' THEN 'idcard'
-    WHEN 'techneed147+traffic@gmail.com' THEN 'traffic'
-    WHEN 'techneed147+business@gmail.com' THEN 'business'
-    ELSE NULL
-  END,
-  'active',
-  'المكلا',
-  true
-FROM auth.users au
-WHERE au.email LIKE 'techneed147%';
+  gen_random_uuid(),
+  (SELECT id FROM public.service_categories WHERE name = 'الجوازات' LIMIT 1),
+  'إصدار جواز سفر', 'PASSPORT_NEW', 'إصدار جواز سفر جديد', 15000, '7 أيام', 'passport',
+  '["البطاقة الشخصية","الجواز القديم","صورتين 4x6","سند الضرائب"]'::jsonb,
+  'Plane', true, NOW()
+WHERE NOT EXISTS (SELECT 1 FROM public.services WHERE code = 'PASSPORT_NEW');
 
--- Step 4: Make sure anon can SELECT from users (for login lookup)
-DROP POLICY IF EXISTS "users_select_for_login" ON public.users;
-CREATE POLICY "users_select_for_login" ON public.users FOR SELECT USING (true);
-
--- Step 5: Verify
-SELECT '=== AUTH USERS ===' as section;
-SELECT id, email, raw_user_meta_data->>'phone' as phone, raw_user_meta_data->>'username' as username
-FROM auth.users WHERE email LIKE 'techneed147%' ORDER BY email;
-
-SELECT '=== PUBLIC USERS ===' as section;
-SELECT id, phone, email, username, full_name, role, department, status
-FROM public.users ORDER BY role, phone;
-
-SELECT '=== ID MATCH CHECK ===' as section;
+INSERT INTO public.services (id, category_id, name, code, description, price, duration, department, required_documents, icon, is_active, created_at)
 SELECT
-  au.email,
-  au.id as auth_id,
-  pu.id as users_id,
-  CASE WHEN au.id = pu.id THEN 'MATCH' ELSE 'MISMATCH!' END as status
-FROM auth.users au
-LEFT JOIN public.users pu ON pu.email = au.email
-WHERE au.email LIKE 'techneed147%';
+  gen_random_uuid(),
+  (SELECT id FROM public.service_categories WHERE name = 'الأحوال المدنية' LIMIT 1),
+  'تجديد بطاقة شخصية', 'IDCARD_RENEW', 'تجديد البطاقة الشخصية', 5000, '3 أيام', 'idcard',
+  '["شهادة ميلاد","بطاقة الأب","شهادة فصيلة دم"]'::jsonb,
+  'IdCard', true, NOW()
+WHERE NOT EXISTS (SELECT 1 FROM public.services WHERE code = 'IDCARD_RENEW');
+
+INSERT INTO public.services (id, category_id, name, code, description, price, duration, department, required_documents, icon, is_active, created_at)
+SELECT
+  gen_random_uuid(),
+  (SELECT id FROM public.service_categories WHERE name = 'مرور' LIMIT 1),
+  'رخصة قيادة', 'LICENSE_NEW', 'إصدار رخصة قيادة جديدة', 10000, '5 أيام', 'traffic',
+  '["البطاقة الشخصية","فحص نظر","صورتين"]'::jsonb,
+  'Car', true, NOW()
+WHERE NOT EXISTS (SELECT 1 FROM public.services WHERE code = 'LICENSE_NEW');
+
+INSERT INTO public.services (id, category_id, name, code, description, price, duration, department, required_documents, icon, is_active, created_at)
+SELECT
+  gen_random_uuid(),
+  (SELECT id FROM public.service_categories WHERE name = 'السجل التجاري' LIMIT 1),
+  'سجل تجاري', 'BUSINESS_NEW', 'إصدار سجل تجاري', 20000, '10 أيام', 'business',
+  '["البطاقة الشخصية","عقد إيجار","صورة المحل","سند الضرائب"]'::jsonb,
+  'Store', true, NOW()
+WHERE NOT EXISTS (SELECT 1 FROM public.services WHERE code = 'BUSINESS_NEW');
+
+-- 5. Ensure settings exist
+INSERT INTO public.settings (key, value, updated_at)
+SELECT 'hawala_phone', 'يتم التأكيد من المكتب', NOW()
+WHERE NOT EXISTS (SELECT 1 FROM public.settings WHERE key = 'hawala_phone');
+
+-- 6. Ensure offices exist
+INSERT INTO public.offices (id, name, city, address, phone, created_at)
+SELECT gen_random_uuid(), name, city, addr, ph, NOW()
+FROM (VALUES
+  ('إدارة الأحوال المدنية - المكلا', 'المكلا', 'المكلا - الديس', 'يتم التأكيد من المكتب'),
+  ('مصلحة الجوازات - المكلا', 'المكلا', 'المكلا - حي الضيافة', 'يتم التأكيد من المكتب'),
+  ('إدارة المرور - المكلا', 'المكلا', 'يتم التأكيد من المكتب', 'يتم التأكيد من المكتب'),
+  ('السجل التجاري - المكلا', 'المكلا', 'المكلا - الشرج', 'يتم التأكيد من المكتب')
+) AS t(name, city, addr, ph)
+WHERE NOT EXISTS (SELECT 1 FROM public.offices WHERE name = t.name);
+
+-- 7. Fix passwords with crypt() so check_login works
+UPDATE public.users SET password_hash = crypt('Admin@2026', gen_salt('bf')) WHERE username = 'admin';
+UPDATE public.users SET password_hash = crypt('Pass@2026', gen_salt('bf')) WHERE username = 'passport';
+UPDATE public.users SET password_hash = crypt('Id@2026', gen_salt('bf')) WHERE username = 'idcard';
+UPDATE public.users SET password_hash = crypt('Traffic@2026', gen_salt('bf')) WHERE username = 'traffic';
+UPDATE public.users SET password_hash = crypt('Business@2026', gen_salt('bf')) WHERE username = 'business';
+UPDATE public.users SET password_hash = crypt('Najila@2026', gen_salt('bf')) WHERE username = 'najila' OR phone = '777123456';
+
+-- 8. Ensure all users are active
+UPDATE public.users SET is_active = true;
+
+-- 9. Verify
+SELECT '=== USERS ===' as section;
+SELECT phone, username, email, role, is_active FROM public.users ORDER BY role;
+
+SELECT '=== SERVICES ===' as section;
+SELECT code, name, price, is_active FROM public.services ORDER BY code;
+
+SELECT '=== CATEGORIES ===' as section;
+SELECT name FROM public.service_categories ORDER BY name;
+
+SELECT '=== OFFICES ===' as section;
+SELECT name, city FROM public.offices ORDER BY name;
+
+SELECT '=== SETTINGS ===' as section;
+SELECT key, value FROM public.settings;

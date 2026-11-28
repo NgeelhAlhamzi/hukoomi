@@ -1,13 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
+import { supabase } from '@/lib/supabase'
 import bcrypt from 'bcryptjs'
 import { NextRequest, NextResponse } from 'next/server'
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-
-const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: { persistSession: false, autoRefreshToken: false },
-})
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,43 +8,50 @@ export async function POST(req: NextRequest) {
     const { phone, password } = body as { phone?: string; password?: string }
 
     if (!phone || !password) {
-      return NextResponse.json({ error: 'أدخل رقم الجوال وكلمة المرور' }, { status: 400 })
+      return NextResponse.json({ error: 'أدخل رقم الجوال أو اسم المستخدم وكلمة المرور' }, { status: 400 })
     }
 
     const identifier = phone.trim()
 
-    // Search by phone first, then username
-    let userRow: { id: string; full_name: string; phone: string; username: string; password_hash: string; role: string; is_active: boolean } | null = null
-
-    const { data: byPhone } = await supabase
+    // Search by phone, username, or email
+    const { data: users } = await supabase
       .from('users')
-      .select('id, full_name, phone, username, password_hash, role, is_active')
-      .eq('phone', identifier)
+      .select('id, full_name, phone, email, username, password_hash, role, is_active')
+      .or(`phone.eq.${identifier},username.eq.${identifier},email.eq.${identifier}`)
       .limit(1)
 
-    if (byPhone && byPhone.length > 0) {
-      userRow = byPhone[0]
-    } else {
-      const { data: byUsername } = await supabase
-        .from('users')
-        .select('id, full_name, phone, username, password_hash, role, is_active')
-        .eq('username', identifier)
-        .limit(1)
-
-      if (byUsername && byUsername.length > 0) {
-        userRow = byUsername[0]
-      }
-    }
-
-    if (!userRow) {
+    if (!users || users.length === 0) {
       return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
     }
 
-    // Compare password with bcrypt
-    const valid = bcrypt.compareSync(password, userRow.password_hash)
+    const userRow = users[0]
+
+    // Try check_login RPC (crypt-based), fallback to bcryptjs
+    let valid = false
+    try {
+      const { data: rpcResult } = await supabase.rpc('check_login', {
+        input_password: password,
+        input_hash: userRow.password_hash,
+      })
+      if (rpcResult === true) valid = true
+    } catch { /* ignore */ }
+
+    if (!valid) {
+      valid = bcrypt.compareSync(password, userRow.password_hash)
+    }
+
     if (!valid) {
       return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
     }
+
+    // Log activity
+    try {
+      await supabase.from('audit_logs').insert({
+        user_id: userRow.id,
+        action: 'login',
+        details: `دخول ${userRow.role}`,
+      })
+    } catch { /* ignore */ }
 
     return NextResponse.json({
       user: {
