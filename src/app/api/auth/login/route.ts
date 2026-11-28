@@ -21,7 +21,6 @@ export async function POST(req: NextRequest) {
     const identifier = phone.trim()
 
     // Step 1: Find user in public.users by phone or username
-    // Try phone first, then username
     let userRow: { id: string; email: string; phone: string; full_name: string; role: string; status: string; department: string | null; city: string } | null = null
 
     // Try by phone
