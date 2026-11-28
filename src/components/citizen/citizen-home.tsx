@@ -70,8 +70,7 @@ export function CitizenHome() {
       )
     : services
 
-  const featuredCodes = ['PASSPORT', 'ID-CARD', 'BUSINESS']
-  const featured = featuredCodes.map((c) => services.find((s) => s.code === c)).filter(Boolean) as ServiceDTO[]
+  const featured = services.slice(0, 3)
 
   const cityOffices = offices.filter((o) => o.city === city)
 
@@ -275,7 +274,7 @@ export function CitizenHome() {
 
       {/* Services directory */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold text-primary">خدماتك</h2>
+        <h2 className="text-base font-bold text-primary">كل الخدمات</h2>
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

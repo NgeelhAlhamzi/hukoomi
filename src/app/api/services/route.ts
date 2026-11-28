@@ -14,7 +14,24 @@ export async function GET() {
       return NextResponse.json({ services: [] })
     }
 
-    return NextResponse.json({ services: data || [] })
+    // Map column names to what frontend expects
+    const mapped = (data || []).map((s: Record<string, unknown>) => ({
+      id: s.id,
+      name: s.title || s.name,
+      code: s.code || s.title,
+      title: s.title,
+      description: s.description,
+      price: s.price,
+      duration: s.duration_days ? `${s.duration_days} أيام` : s.duration,
+      duration_days: s.duration_days,
+      department: s.department || 'general',
+      required_documents: s.required_docs || s.required_documents || [],
+      required_docs: s.required_docs,
+      icon: s.icon || 'FileText',
+      is_active: s.is_active,
+    }))
+
+    return NextResponse.json({ services: mapped })
   } catch (e) {
     console.error('Services catch:', e)
     return NextResponse.json({ services: [] })
