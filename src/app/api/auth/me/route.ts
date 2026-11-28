@@ -1,43 +1,28 @@
-import { supabase } from '@/lib/supabase'
-import { NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { getCurrentUser, getCurrentUserRaw } from '@/lib/auth'
+import { json, jsonError, handleApiError } from '@/lib/api'
 
-// ============================================================
-// API ROUTE: /api/auth/me
-// Get user by id from query param (stored in localStorage on client)
-// ============================================================
+export const runtime = 'nodejs'
 
-import { NextRequest } from 'next/server'
-
-export async function GET(req: NextRequest) {
-  try {
-    const userId = req.nextUrl.searchParams.get('userId')
-    if (!userId) {
-      return NextResponse.json({ user: null })
+export async function GET() {
+  return handleApiError(async () => {
+    // Check raw status first to surface pending/rejected state to UI
+    const raw = await getCurrentUserRaw()
+    if (raw && raw.status === 'pending_approval') {
+      return json({ user: null, pendingApproval: true })
     }
-
-    const { data: user } = await supabase
-      .from('users')
-      .select('id, full_name, phone, email, username, role, status, city')
-      .eq('id', userId)
-      .limit(1)
-
-    if (!user || user.length === 0) {
-      return NextResponse.json({ user: null })
+    if (raw && raw.status === 'rejected') {
+      return json({ user: null, rejected: true })
     }
+    const me = await getCurrentUser()
+    if (!me) return json({ user: null })
+    return json({ user: me })
+  })
+}
 
-    return NextResponse.json({
-      user: {
-        id: user[0].id,
-        name: user[0].full_name,
-        phone: user[0].phone,
-        email: user[0].email,
-        username: user[0].username,
-        role: user[0].role,
-        status: user[0].status,
-        city: user[0].city,
-      },
-    })
-  } catch {
-    return NextResponse.json({ user: null })
-  }
+// For admin forcing seed test
+export async function POST() {
+  return handleApiError(async () => {
+    return json({ user: await getCurrentUser() })
+  })
 }
