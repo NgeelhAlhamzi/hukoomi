@@ -1,29 +1,43 @@
-import { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
-import { hashPassword, validatePassword } from '@/lib/auth'
-import { json, jsonError, handleApiError } from '@/lib/api'
-
-export const runtime = 'nodejs'
+import { supabase } from '@/lib/supabase'
+import bcrypt from 'bcryptjs'
+import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(req: NextRequest) {
-  return handleApiError(async () => {
+  try {
     const body = await req.json()
     const { phone, newPassword } = body as { phone?: string; newPassword?: string }
-    if (!phone || !newPassword) return jsonError('أدخل رقم الجوال وكلمة المرور الجديدة')
-    const pwdErr = validatePassword(newPassword)
-    if (pwdErr) return jsonError(pwdErr)
 
-    const user = await db.user.findUnique({ where: { phone: phone.trim() } })
-    if (!user) return jsonError('لا يوجد حساب بهذا الرقم', 404)
-    if (user.role !== 'citizen') return jsonError('هذه الخدمة للمواطنين فقط', 403)
+    if (!phone || !newPassword) {
+      return NextResponse.json({ error: 'أدخل رقم الجوال وكلمة المرور الجديدة' }, { status: 400 })
+    }
+    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      return NextResponse.json({ error: 'كلمة المرور: 8 أحرف على الأقل، حرف كبير، رقم' }, { status: 400 })
+    }
 
-    await db.user.update({
-      where: { id: user.id },
-      data: { passwordHash: hashPassword(newPassword) },
-    })
-    await db.activityLog.create({
-      data: { userId: user.id, action: 'password_reset', details: 'إعادة تعيين كلمة المرور (نسيت كلمة المرور)' },
-    })
-    return json({ ok: true, message: 'تم تغيير كلمة المرور بنجاح، سجل دخول الآن' })
-  })
+    const { data: user } = await supabase
+      .from('users')
+      .select('id, phone')
+      .eq('phone', phone.trim())
+      .limit(1)
+
+    if (!user || user.length === 0) {
+      return NextResponse.json({ error: 'رقم الجوال غير مسجل' }, { status: 404 })
+    }
+
+    const hash = bcrypt.hashSync(newPassword, 10)
+
+    const { error: updateError } = await supabase
+      .from('users')
+      .update({ password_hash: hash })
+      .eq('id', user[0].id)
+
+    if (updateError) {
+      return NextResponse.json({ error: 'فشل تحديث كلمة المرور' }, { status: 500 })
+    }
+
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    console.error('Forgot password error:', e)
+    return NextResponse.json({ error: 'فشل تحديث كلمة المرور' }, { status: 500 })
+  }
 }

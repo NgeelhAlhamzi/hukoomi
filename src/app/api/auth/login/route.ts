@@ -1,12 +1,6 @@
-import { createAdminClient } from '@/lib/supabase'
+import { supabase } from '@/lib/supabase'
+import bcrypt from 'bcryptjs'
 import { NextRequest, NextResponse } from 'next/server'
-
-// ============================================================
-// API ROUTE: /api/auth/login
-// 1. Look up user in public.users by phone or username
-// 2. Get their real email from the database
-// 3. Sign in with Supabase Auth using that email + password
-// ============================================================
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,26 +11,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'أدخل رقم الجوال وكلمة المرور' }, { status: 400 })
     }
 
-    const supabase = createAdminClient()
     const identifier = phone.trim()
 
-    // Step 1: Find user in public.users by phone or username
-    let userRow: { id: string; email: string; phone: string; full_name: string; role: string; status: string; department: string | null; city: string } | null = null
+    // Search by phone first, then username
+    let userRow: { id: string; full_name: string; phone: string; username: string; password_hash: string; role: string; is_active: boolean } | null = null
 
-    // Try by phone
     const { data: byPhone } = await supabase
       .from('users')
-      .select('id, email, phone, full_name, role, status, department, city')
+      .select('id, full_name, phone, username, password_hash, role, is_active')
       .eq('phone', identifier)
       .limit(1)
 
     if (byPhone && byPhone.length > 0) {
       userRow = byPhone[0]
     } else {
-      // Try by username
       const { data: byUsername } = await supabase
         .from('users')
-        .select('id, email, phone, full_name, role, status, department, city')
+        .select('id, full_name, phone, username, password_hash, role, is_active')
         .eq('username', identifier)
         .limit(1)
 
@@ -49,34 +40,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
     }
 
-    // Step 2: Check account status
-    if (userRow.status === 'pending_approval') {
-      return NextResponse.json({ error: 'حسابك في قائمة الانتظار، بانتظار موافقة الأدمن العام' }, { status: 403 })
-    }
-    if (userRow.status === 'suspended') {
-      return NextResponse.json({ error: 'هذا الحساب موقوف. تواصل مع الإدارة' }, { status: 403 })
+    if (!userRow.is_active) {
+      return NextResponse.json({ error: 'هذا الحساب غير نشط' }, { status: 403 })
     }
 
-    // Step 3: Sign in with Supabase Auth using the REAL email from the database
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email: userRow.email,
-      password,
-    })
-
-    if (authError || !authData.user) {
+    // Compare password with bcrypt
+    const valid = bcrypt.compareSync(password, userRow.password_hash)
+    if (!valid) {
       return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
     }
 
-    // Step 4: Return user data (NO email exposed to frontend)
+    // Log activity
+    await supabase.from('audit_logs').insert({
+      user_id: userRow.id,
+      action: 'login',
+      details: `دخول ${userRow.role}`,
+    })
+
     return NextResponse.json({
       user: {
         id: userRow.id,
         name: userRow.full_name,
         phone: userRow.phone,
         role: userRow.role,
-        status: userRow.status,
-        department: userRow.department,
-        city: userRow.city,
+        city: 'المكلا',
       },
     })
   } catch (e) {

@@ -1,42 +1,29 @@
-import { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
-import { json, handleApiError } from '@/lib/api'
+import { supabase } from '@/lib/supabase'
+import { NextRequest, NextResponse } from 'next/server'
 
-export const runtime = 'nodejs'
+// ============================================================
+// API ROUTE: /api/services
+// GET: list all active services
+// ============================================================
 
-export async function GET(req: NextRequest) {
-  return handleApiError(async () => {
-    const city = req.nextUrl.searchParams.get('city')
-    const where = city ? { city } : {}
-    const services = await db.service.findMany({ orderBy: { code: 'asc' } })
-    const offices = await db.office.findMany({ where })
-    return json({
-      services: services.map((s) => ({
-        id: s.id,
-        code: s.code,
-        name: s.name,
-        type: s.type,
-        duration: s.duration,
-        validity: s.validity,
-        price: s.price,
-        requiresOfficeVisit: s.requiresOfficeVisit,
-        documents: JSON.parse(s.documents),
-        features: JSON.parse(s.features),
-        notes: s.notes,
-        iconName: s.iconName,
-        adminRole: s.adminRole,
-      })),
-      offices: offices.map((o) => ({
-        id: o.id,
-        name: o.name,
-        city: o.city,
-        serviceCode: o.serviceCode,
-        address: o.address,
-        phone: o.phone,
-        manager: o.manager,
-        notes: o.notes,
-        confirmed: o.confirmed,
-      })),
-    })
-  })
+export async function GET() {
+  try {
+    const { data, error } = await supabase
+      .from('services')
+      .select(`
+        id, name, code, description, price, duration, department,
+        required_documents, icon, is_active,
+        service_categories!inner(name, code, icon)
+      `)
+      .eq('is_active', true)
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      return NextResponse.json({ services: [], error: error.message })
+    }
+
+    return NextResponse.json({ services: data || [] })
+  } catch (e) {
+    return NextResponse.json({ services: [], error: 'فشل تحميل الخدمات' })
+  }
 }
