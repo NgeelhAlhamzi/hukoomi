@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from 'next/server'
 
 // ============================================================
 // API ROUTE: /api/auth/login
-// Looks up user by phone/email/username, then signs in with Supabase Auth
+// 1. Look up user in public.users by phone or username
+// 2. Get their real email from the database
+// 3. Sign in with Supabase Auth using that email + password
 // ============================================================
 
 export async function POST(req: NextRequest) {
@@ -16,31 +18,47 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = createAdminClient()
+    const identifier = phone.trim()
 
-    // Find user by phone, email, or username
-    const { data: userRow, error: lookupError } = await supabase
+    // Step 1: Find user in public.users by phone or username
+    // Try phone first, then username
+    let userRow: { id: string; email: string; phone: string; full_name: string; role: string; status: string; department: string | null; city: string } | null = null
+
+    // Try by phone
+    const { data: byPhone } = await supabase
       .from('users')
       .select('id, email, phone, full_name, role, status, department, city')
-      .or(`phone.eq.${phone.trim()},email.eq.${phone.trim().toLowerCase()},username.eq.${phone.trim()}`)
+      .eq('phone', identifier)
       .limit(1)
-      .single()
 
-    if (lookupError || !userRow) {
+    if (byPhone && byPhone.length > 0) {
+      userRow = byPhone[0]
+    } else {
+      // Try by username
+      const { data: byUsername } = await supabase
+        .from('users')
+        .select('id, email, phone, full_name, role, status, department, city')
+        .eq('username', identifier)
+        .limit(1)
+
+      if (byUsername && byUsername.length > 0) {
+        userRow = byUsername[0]
+      }
+    }
+
+    if (!userRow) {
       return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
     }
 
-    // Check status
+    // Step 2: Check account status
     if (userRow.status === 'pending_approval') {
       return NextResponse.json({ error: 'حسابك في قائمة الانتظار، بانتظار موافقة الأدمن العام' }, { status: 403 })
-    }
-    if (userRow.status === 'rejected') {
-      return NextResponse.json({ error: 'حسابك مرفوض، تواصل مع الأدمن' }, { status: 403 })
     }
     if (userRow.status === 'suspended') {
       return NextResponse.json({ error: 'هذا الحساب موقوف. تواصل مع الإدارة' }, { status: 403 })
     }
 
-    // Verify password with Supabase Auth
+    // Step 3: Sign in with Supabase Auth using the REAL email from the database
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
       email: userRow.email,
       password,
@@ -50,28 +68,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
     }
 
-    // Log activity
-    await supabase.from('activity_logs').insert({
-      user_id: userRow.id,
-      action: 'login',
-      details: `دخول ${userRow.role}`,
-    })
-
+    // Step 4: Return user data (NO email exposed to frontend)
     return NextResponse.json({
       user: {
         id: userRow.id,
         name: userRow.full_name,
         phone: userRow.phone,
-        email: userRow.email,
         role: userRow.role,
         status: userRow.status,
         department: userRow.department,
         city: userRow.city,
       },
-      session: authData.session,
     })
   } catch (e) {
     console.error('Login error:', e)
-    return NextResponse.json({ error: 'حدث خطأ في الاتصال، حاول مرة أخرى' }, { status: 500 })
+    return NextResponse.json({ error: 'رقم الجوال أو كلمة المرور غير صحيحة' }, { status: 401 })
   }
 }

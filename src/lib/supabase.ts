@@ -4,12 +4,11 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn('Supabase URL or Anon Key not set. Create .env.local with NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY')
+  console.warn('Supabase URL or Anon Key not set in .env.local')
 }
 
 /**
  * Supabase browser client - safe to use in client components.
- * Uses anon key + RLS policies for security.
  */
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
@@ -20,8 +19,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 })
 
 /**
- * Supabase server client - for API routes / server components.
- * Uses anon key + RLS. For admin operations, use service role key in a separate client.
+ * Supabase server client - for API routes.
+ * Uses anon key + RLS.
  */
 export function createServerClient() {
   return createClient(supabaseUrl, supabaseAnonKey, {
@@ -33,11 +32,23 @@ export function createServerClient() {
 }
 
 /**
- * Supabase admin client - bypasses RLS. ONLY use in trusted server-side API routes.
+ * Supabase admin client - bypasses RLS.
+ * Uses service role key. If not set, falls back to anon key
+ * (which means RLS applies - some operations may fail).
  */
 export function createAdminClient() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-  return createClient(supabaseUrl, serviceKey, {
+  if (serviceKey && serviceKey !== 'PUT_YOUR_SERVICE_ROLE_KEY_HERE') {
+    return createClient(supabaseUrl, serviceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    })
+  }
+  // Fallback: use anon key (RLS will apply)
+  console.warn('SUPABASE_SERVICE_ROLE_KEY not set - using anon key fallback. Admin operations may fail due to RLS.')
+  return createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

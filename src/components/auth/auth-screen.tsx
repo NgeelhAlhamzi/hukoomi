@@ -11,10 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { PasswordInput } from '@/components/shared/password-input'
-import { ThemeToggle } from '@/components/shared/theme-toggle'
 import { HukoomiLogo } from '@/components/shared/hukoomi-logo'
 import { useAppStore } from '@/store/use-app-store'
 import { useToast } from '@/hooks/use-toast'
@@ -60,7 +59,7 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
         body: JSON.stringify({ phone: loginPhone, password: loginPassword }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل الدخول')
+      if (!res.ok) throw new Error(data.error || 'رقم الجوال أو كلمة المرور غير صحيحة')
       setUser(data.user)
       clearAuthRequirement()
       toast({ title: 'تم الدخول بنجاح ✓', description: `أهلاً ${data.user.name}` })
@@ -123,9 +122,6 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
       {/* Header (hidden when embedded) */}
       {!embedded && (
         <header className="pt-12 pb-6 px-4 text-center relative">
-          <div className="absolute top-4 left-4">
-            <ThemeToggle />
-          </div>
           <HukoomiLogo size="md" className="mx-auto mb-2 h-14 w-14" />
           <p className="text-accent font-semibold mt-1">Hukoomi - خدمات حكومية لليمن</p>
         </header>
@@ -157,14 +153,9 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
             </div>
             <CardTitle className="text-xl pt-2">
               {mode === 'login' && 'تسجيل الدخول'}
-              {mode === 'register' && 'تسجيل حساب جديد'}
+              {mode === 'register' && 'تسجيل حساب جديد للمواطنين'}
               {mode === 'forgot' && 'نسيت كلمة المرور'}
             </CardTitle>
-            <CardDescription>
-              {mode === 'login' && 'أدخل رقم الجوال وكلمة المرور'}
-              {mode === 'register' && 'للمواطنين فقط - الأدمن يُنشأ من لوحة الأدمن العام'}
-              {mode === 'forgot' && 'أدخل رقم جوالك وكلمة المرور الجديدة'}
-            </CardDescription>
           </CardHeader>
           <CardContent>
             {error && (
@@ -177,13 +168,12 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="lphone">رقم الجوال / اسم المستخدم</Label>
-                  <Input id="lphone" value={loginPhone} onChange={(e) => setLoginPhone(e.target.value)} placeholder="777123456 أو admin" required className="h-12 text-base" />
+                  <Input id="lphone" value={loginPhone} onChange={(e) => setLoginPhone(e.target.value)} required className="h-12 text-base" />
                 </div>
                 <PasswordInput
                   label="كلمة المرور"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="••••••••"
                   required
                 />
                 <Button type="submit" disabled={loading} className="w-full h-12 text-base" size="lg">
@@ -203,15 +193,15 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
               <form onSubmit={handleRegister} className="space-y-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="rname">الاسم الثلاثي</Label>
-                  <Input id="rname" value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="مثال: أحمد محمد علي" required className="h-12 text-base" />
+                  <Input id="rname" value={regName} onChange={(e) => setRegName(e.target.value)} required className="h-12 text-base" />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="rid">رقم الهوية</Label>
-                  <Input id="rid" value={regId} onChange={(e) => setRegId(e.target.value)} placeholder="رقم البطاقة" className="h-12 text-base" />
+                  <Input id="rid" value={regId} onChange={(e) => setRegId(e.target.value)} className="h-12 text-base" />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="rphone">رقم الجوال</Label>
-                  <Input id="rphone" value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="7XXXXXXXX" required inputMode="numeric" className="h-12 text-base" />
+                  <Input id="rphone" value={regPhone} onChange={(e) => setRegPhone(e.target.value)} required inputMode="numeric" className="h-12 text-base" />
                 </div>
                 <div className="space-y-1.5">
                   <Label>المحافظة</Label>
@@ -227,18 +217,15 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
                     label="كلمة المرور"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="••••••••"
                     required
                   />
                   <PasswordInput
                     label="تأكيد كلمة المرور"
                     value={regConfirm}
                     onChange={(e) => setRegConfirm(e.target.value)}
-                    placeholder="••••••••"
                     required
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">8 أحرف على الأقل، حرف كبير، ورقم</p>
                 <Button type="submit" disabled={loading} className="w-full h-12 text-base" size="lg">
                   {loading ? <Loader2 className="size-5 animate-spin" /> : 'إنشاء الحساب'}
                 </Button>
@@ -249,13 +236,12 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
               <form onSubmit={handleForgot} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="fphone">رقم الجوال</Label>
-                  <Input id="fphone" value={forgotPhone} onChange={(e) => setForgotPhone(e.target.value)} placeholder="7XXXXXXXX" required inputMode="numeric" className="h-12 text-base" />
+                  <Input id="fphone" value={forgotPhone} onChange={(e) => setForgotPhone(e.target.value)} required inputMode="numeric" className="h-12 text-base" />
                 </div>
                 <PasswordInput
                   label="كلمة المرور الجديدة"
                   value={forgotPassword}
                   onChange={(e) => setForgotPassword(e.target.value)}
-                  placeholder="••••••••"
                   required
                 />
                 <Button type="submit" disabled={loading} className="w-full h-12 text-base" size="lg">
@@ -273,9 +259,6 @@ export function AuthScreen({ embedded = false }: { embedded?: boolean }) {
       {/* Footer (hidden when embedded) */}
       {!embedded && (
         <footer className="py-6 px-4 text-center">
-          <p className="text-xs text-accent bg-accent/10 border border-accent/30 rounded-lg py-2 px-3 inline-block">
-            كلمات المرور محمية بالهاش بـ bcrypt في السيرفر
-          </p>
           <p className="text-xs text-white/70 mt-3">إعداد فريق شغف بالتعاون مع هاكثون شراع التابع لمركز EMC</p>
         </footer>
       )}
