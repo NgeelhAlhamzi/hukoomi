@@ -46,6 +46,9 @@ export function TopBar() {
     }
     logout()
     toast({ title: 'تم تسجيل الخروج', description: 'نراك قريباً' })
+    // Send the user back to the login page. The cookie is now cleared,
+    // so the server will render AuthScreen on `/`.
+    window.location.href = '/'
   }
 
   const firstName = user?.name ? user.name.split(/\s+/)[0] : ''

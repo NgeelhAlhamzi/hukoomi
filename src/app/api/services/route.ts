@@ -1,5 +1,21 @@
 import { supabase } from '@/lib/supabase'
+import { SERVICES_SEED } from '@/lib/constants'
 import { NextResponse } from 'next/server'
+
+export const runtime = 'nodejs'
+
+// Match a service title from the DB to its seed metadata (documents, features,
+// notes, validity, type, iconName, adminRole, code) by scanning for keywords.
+function findSeedByTitle(title: string) {
+  const t = (title || '').trim()
+  if (/جواز/.test(t)) return SERVICES_SEED.find((s) => s.code === 'PASSPORT')
+  if (/بطاقة/.test(t)) return SERVICES_SEED.find((s) => s.code === 'ID-CARD')
+  if (/رخصة/.test(t)) return SERVICES_SEED.find((s) => s.code === 'LICENSE')
+  if (/سجل\s*تجاري|تجاري/.test(t)) return SERVICES_SEED.find((s) => s.code === 'BUSINESS')
+  if (/مخالفات/.test(t)) return SERVICES_SEED.find((s) => s.code === 'TRAFFIC')
+  if (/ضرائب|ضريبة/.test(t)) return SERVICES_SEED.find((s) => s.code === 'TAX')
+  return undefined
+}
 
 export async function GET() {
   try {
@@ -14,22 +30,53 @@ export async function GET() {
       return NextResponse.json({ services: [] })
     }
 
-    // Map column names to what frontend expects
-    const mapped = (data || []).map((s: Record<string, unknown>) => ({
-      id: s.id,
-      name: s.title || s.name,
-      code: s.code || s.title,
-      title: s.title,
-      description: s.description,
-      price: s.price,
-      duration: s.duration_days ? `${s.duration_days} أيام` : s.duration,
-      duration_days: s.duration_days,
-      department: s.department || 'general',
-      required_documents: s.required_docs || s.required_documents || [],
-      required_docs: s.required_docs,
-      icon: s.icon || 'FileText',
-      is_active: s.is_active,
-    }))
+    // Map DB rows to the ServiceDTO shape the frontend expects.
+    // The DB only stores: id, title, description, price, duration_days, required_docs.
+    // We enrich each row with documents/features/etc. from SERVICES_SEED so the
+    // service-detail page has everything it needs without crashing on undefined.
+    const mapped = (data || []).map((s: Record<string, unknown>) => {
+      const title = (s.title as string) || (s.name as string) || ''
+      const seed = findSeedByTitle(title)
+      const priceNum = typeof s.price === 'number' ? s.price : null
+      const durationDays = typeof s.duration_days === 'number' ? s.duration_days : null
+
+      // required_docs may be a JSON string, an array, or null
+      let docs: string[] = []
+      const rawDocs = s.required_docs as unknown
+      if (Array.isArray(rawDocs)) {
+        docs = rawDocs.filter((d): d is string => typeof d === 'string')
+      } else if (typeof rawDocs === 'string' && rawDocs.trim().startsWith('[')) {
+        try {
+          const parsed = JSON.parse(rawDocs)
+          if (Array.isArray(parsed)) docs = parsed.filter((d): d is string => typeof d === 'string')
+        } catch { /* ignore */ }
+      }
+
+      return {
+        id: s.id as string,
+        code: (s.code as string) || seed?.code || title,
+        name: title,
+        title,
+        description: (s.description as string) || null,
+        type: seed?.type || 'in_person_once',
+        duration: durationDays ? `${durationDays} أيام` : (s.duration as string) || '',
+        duration_days: durationDays,
+        validity: seed?.validity ?? null,
+        price: priceNum !== null ? `${priceNum} ريال` : (s.price as string) || 'يتم التأكيد من المكتب',
+        priceNumber: priceNum,
+        requiresOfficeVisit: seed?.requiresOfficeVisit ?? true,
+        documents: docs.length > 0 ? docs : (seed?.documents ?? []),
+        features: seed?.features ?? [],
+        notes: seed?.notes ?? null,
+        iconName: seed?.iconName || 'FileText',
+        adminRole: seed?.adminRole || 'admin_general',
+        department: (s.department as string) || seed?.adminRole || 'general',
+        required_documents: docs,
+        required_docs: s.required_docs,
+        icon: seed?.iconName || 'FileText',
+        is_active: s.is_active,
+      }
+    })
 
     return NextResponse.json({ services: mapped })
   } catch (e) {

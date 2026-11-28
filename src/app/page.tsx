@@ -1,74 +1,28 @@
-'use client'
+import { redirect } from 'next/navigation'
+import { getCurrentUser } from '@/lib/auth'
+import { roleToDashboardUrl } from '@/lib/role-routing'
+import { LoginGate } from '@/components/shells/login-gate'
 
-import { useEffect, useState } from 'react'
-import { AuthScreen } from '@/components/auth/auth-screen'
-import { CitizenApp } from '@/components/citizen/citizen-app'
-import { AdminApp } from '@/components/admin/admin-app'
-import { AuthRequiredDialog } from '@/components/shared/auth-required-dialog'
-import { SplashScreen } from '@/components/shared/splash-screen'
-import { Loader2 } from 'lucide-react'
+export const dynamic = 'force-dynamic'
 
-type AppUser = {
-  id: string
-  name: string
-  phone: string
-  role: string
-  city: string
-}
-
-function getInitialUser(): AppUser | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const stored = localStorage.getItem('hukoomi_user')
-    return stored ? JSON.parse(stored) : null
-  } catch {
-    return null
-  }
-}
-
-export default function Home() {
-  const [user, setUser] = useState<AppUser | null>(getInitialUser)
-  const [splashDone, setSplashDone] = useState(false)
-
-  useEffect(() => {
-    const t = setTimeout(() => setSplashDone(true), 1500)
-    return () => clearTimeout(t)
-  }, [])
-
-  function handleSetUser(u: AppUser | null) {
-    if (u) {
-      try { localStorage.setItem('hukoomi_user', JSON.stringify(u)) } catch { /* ignore */ }
-    } else {
-      try { localStorage.removeItem('hukoomi_user') } catch { /* ignore */ }
-    }
-    setUser(u)
-  }
-
-  if (!splashDone) {
-    return <SplashScreen />
-  }
-
-  const isAdmin = user && (user.role === 'super_admin' || user.role === 'admin' || user.role.startsWith('admin'))
-  const isEmployee = user && ['passport', 'idcard', 'traffic', 'business'].includes(user.role)
-
-  if (user && (isAdmin || isEmployee)) {
-    return <AdminApp user={user} onLogout={() => handleSetUser(null)} />
-  }
+/**
+ * `/` — the only publicly visible route.
+ *
+ * Server-side logic:
+ *  - If the user has a valid session cookie -> redirect to their role's dashboard.
+ *  - If not -> render the AuthScreen (login / register / forgot-password).
+ *
+ * No localStorage, no onLogin prop. The session lives in an httpOnly cookie
+ * set by /api/auth/login. After successful login the client calls
+ * window.location.href = roleToDashboardUrl(role) which reloads this route,
+ * the server reads the cookie, and redirects to the right dashboard.
+ */
+export default async function Home() {
+  const user = await getCurrentUser()
 
   if (user) {
-    return (
-      <>
-        <CitizenApp user={user} onLogin={handleSetUser} onLogout={() => handleSetUser(null)} />
-        <AuthRequiredDialog />
-      </>
-    )
+    redirect(roleToDashboardUrl(user.role))
   }
 
-  // Guest - show citizen app for browsing + auth screen
-  return (
-    <>
-      <CitizenApp user={null} onLogin={handleSetUser} onLogout={() => handleSetUser(null)} />
-      <AuthRequiredDialog />
-    </>
-  )
+  return <LoginGate />
 }

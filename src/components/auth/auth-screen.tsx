@@ -9,16 +9,28 @@ import { PasswordInput } from '@/components/shared/password-input'
 import { HukoomiLogo } from '@/components/shared/hukoomi-logo'
 import { useToast } from '@/hooks/use-toast'
 import { Loader2, UserPlus, LogIn, KeyRound } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { useState } from 'react'
+import { roleToDashboardUrl } from '@/lib/role-routing'
 
 type Mode = 'login' | 'register' | 'forgot'
 
-type Props = {
-  onLogin: (u: { id: string; name: string; phone: string; role: string; city: string }) => void
+type LoginUser = {
+  id: string
+  name: string
+  phone: string
+  email?: string | null
+  role: string
+  city: string
+  status?: string
 }
 
-export function AuthScreen({ onLogin }: Props) {
+// Server-side httpOnly cookie (set by /api/auth/login) is the source of truth
+// for the session — no localStorage, no props, no onLogin callback.
+function redirectByRole(role: string) {
+  window.location.href = roleToDashboardUrl(role)
+}
+
+export function AuthScreen() {
   const [mode, setMode] = useState<Mode>('login')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -47,8 +59,10 @@ export function AuthScreen({ onLogin }: Props) {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'رقم الجوال أو كلمة المرور غير صحيحة')
-      onLogin(data.user)
-      toast({ title: 'تم الدخول بنجاح', description: `أهلاً ${data.user.name}` })
+      const user = data.user as LoginUser
+      toast({ title: 'تم الدخول بنجاح', description: `أهلاً ${user.name}` })
+      // Server saved the session in an httpOnly cookie. Redirect by role.
+      redirectByRole(user.role)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -68,8 +82,10 @@ export function AuthScreen({ onLogin }: Props) {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'فشل التسجيل')
-      onLogin(data.user)
-      toast({ title: 'تم إنشاء حسابك', description: `أهلاً ${data.user.name}` })
+      const user = data.user as LoginUser
+      toast({ title: 'تم إنشاء حسابك', description: `أهلاً ${user.name}` })
+      // Server saved the session in an httpOnly cookie. Redirect by role.
+      redirectByRole(user.role)
     } catch (err) {
       setError((err as Error).message)
     } finally {

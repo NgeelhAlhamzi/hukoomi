@@ -11,6 +11,7 @@ import { CitySelector } from '@/components/shared/city-selector'
 import { useAppStore } from '@/store/use-app-store'
 import { useToast } from '@/hooks/use-toast'
 import { ROLE_LABELS } from '@/lib/constants'
+import { canonicalRole } from '@/lib/role-routing'
 import type { AdminView } from '@/store/use-app-store'
 import { GeneralDashboard } from '@/components/admin/general-dashboard'
 import { PassportDashboard } from '@/components/admin/passport-dashboard'
@@ -84,12 +85,14 @@ export function AdminApp() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [pwdOpen, setPwdOpen] = useState(false)
 
-  const isGeneral = user?.role === 'admin_general'
+  // Normalize role so both 'passport' and 'admin_passport' work the same way.
+  const role = canonicalRole(user?.role || '')
+  const isGeneral = role === 'admin_general'
   const navItems = isGeneral ? GENERAL_NAV : OTHER_NAV
-  const roleLabel = ROLE_LABELS[user?.role || ''] || 'أدمن'
+  const roleLabel = ROLE_LABELS[role] || ROLE_LABELS[user?.role || ''] || 'أدمن'
 
   const dashboardContent = useMemo(() => {
-    switch (user?.role) {
+    switch (role) {
       case 'admin_general':
         return <GeneralDashboard />
       case 'admin_passport':
@@ -103,7 +106,7 @@ export function AdminApp() {
       default:
         return <GeneralDashboard />
     }
-  }, [user?.role])
+  }, [role])
 
   function renderMainContent() {
     if (adminView === 'dashboard') return dashboardContent
@@ -136,6 +139,8 @@ export function AdminApp() {
     }
     logout()
     toast({ title: 'تم تسجيل الخروج', description: 'نراك قريباً' })
+    // Cookie is cleared by /api/auth/logout. Send user back to login page.
+    window.location.href = '/'
   }
 
   function navigate(view: AdminView) {

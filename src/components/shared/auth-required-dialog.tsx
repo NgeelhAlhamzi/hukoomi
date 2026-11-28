@@ -23,7 +23,7 @@ export function AuthRequiredDialog() {
           </div>
         </div>
         <div className="max-h-[80vh] overflow-y-auto scroll-area">
-          <AuthScreen embedded />
+          <AuthScreen />
         </div>
       </DialogContent>
     </Dialog>

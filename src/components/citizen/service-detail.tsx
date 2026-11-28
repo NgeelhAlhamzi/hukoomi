@@ -199,28 +199,33 @@ export function ServiceDetail() {
             <FileText className="size-4 text-accent" /> المستندات المطلوبة
           </h2>
           <ul className="space-y-2">
-            {service.documents.map((d, i) => (
+            {(service.documents || []).map((d, i) => (
               <li key={i} className="flex items-start gap-2 text-sm">
                 <Check className="size-4 text-green-600 mt-0.5 shrink-0" />
                 <span className="text-foreground">{d}</span>
               </li>
             ))}
+            {(!service.documents || service.documents.length === 0) && (
+              <li className="text-sm text-muted-foreground">يتم التأكيد من المكتب</li>
+            )}
           </ul>
         </CardContent>
       </Card>
 
       {/* Features */}
-      <Card className="bg-white">
-        <CardContent className="p-4 space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {service.features.map((f, i) => (
-              <Badge key={i} variant="secondary" className="bg-primary/10 text-primary border-primary/20">
-                {f}
-              </Badge>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      {(service.features || []).length > 0 && (
+        <Card className="bg-white">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {(service.features || []).map((f, i) => (
+                <Badge key={i} variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+                  {f}
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Notes */}
       {service.notes && (

@@ -166,6 +166,8 @@ export function CitizenProfile() {
     }
     logout()
     toast({ title: 'تم تسجيل الخروج' })
+    // Cookie is cleared by /api/auth/logout. Send user back to login page.
+    window.location.href = '/'
   }
 
   async function deleteAccount() {

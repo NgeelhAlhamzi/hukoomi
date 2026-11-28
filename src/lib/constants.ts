@@ -9,14 +9,25 @@ export const ADMIN_ROLES = [
   'admin_idcard',
   'admin_traffic',
   'admin_business',
+  // Short aliases used by the production database (also accepted everywhere).
+  'super_admin',
+  'passport',
+  'idcard',
+  'traffic',
+  'business',
 ] as const
 
 export const ROLE_LABELS: Record<string, string> = {
   citizen: 'مواطن',
+  super_admin: 'أدمن عام',
   admin_general: 'أدمن عام',
+  passport: 'أدمن الجوازات',
   admin_passport: 'أدمن الجوازات',
+  idcard: 'أدمن الأحوال',
   admin_idcard: 'أدمن الأحوال',
+  traffic: 'أدمن المرور',
   admin_traffic: 'أدمن المرور',
+  business: 'أدمن السجل التجاري',
   admin_business: 'أدمن السجل التجاري',
 }
 
@@ -488,12 +499,12 @@ export const CURRENCY = 'ريال'
 
 // Quick login accounts (shown on login screen for fast demo access)
 export const QUICK_LOGIN_ACCOUNTS = [
-  { label: 'أدمن عام', phone: 'admin', password: 'Admin@2026', role: 'admin_general' },
-  { label: 'أدمن جوازات', phone: 'passport', password: 'Pass@2026', role: 'admin_passport' },
-  { label: 'أدمن أحوال', phone: 'idcard', password: 'Id@2026', role: 'admin_idcard' },
-  { label: 'أدمن مرور', phone: 'traffic', password: 'Traffic@2026', role: 'admin_traffic' },
-  { label: 'أدمن سجل تجاري', phone: 'business', password: 'Business@2026', role: 'admin_business' },
-  { label: 'مواطن', phone: '777123456', password: 'Najila@2026', role: 'citizen' },
+  { label: 'أدمن عام', phone: 'admin', password: 'Admin@2026', role: 'super_admin' },
+  { label: 'أدمن جوازات', phone: 'passport', password: 'Pass@2026', role: 'passport' },
+  { label: 'أدمن أحوال', phone: 'idcard', password: 'Id@2026', role: 'idcard' },
+  { label: 'أدمن مرور', phone: 'traffic', password: 'Traffic@2026', role: 'traffic' },
+  { label: 'أدمن سجل تجاري', phone: 'business', password: 'Business@2026', role: 'business' },
+  { label: 'مواطن', phone: 'najila', password: 'Najila@2026', role: 'citizen' },
 ] as const
 
 // Shaghaf team members (من نحن) - with "م." prefix as required
