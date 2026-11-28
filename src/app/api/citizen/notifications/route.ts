@@ -14,7 +14,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('notifications')
-      .select('id, title, message, type, is_read, created_at')
+      .select('id, title, message, is_read, created_at')
       .eq('user_id', me.id)
       .order('created_at', { ascending: false })
 
@@ -27,14 +27,13 @@ export async function GET() {
       id: string
       title: string
       message: string
-      type: string | null
       is_read: boolean
       created_at: string
     }) => ({
       id: n.id,
       title: n.title,
       body: n.message,
-      type: n.type || 'info',
+      type: 'info',
       read: n.is_read,
       createdAt: n.created_at,
     }))

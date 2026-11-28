@@ -1,24 +1,68 @@
 import { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
 import { canonicalRole } from '@/lib/role-routing'
+import { SERVICES_SEED } from '@/lib/constants'
 
 export const runtime = 'nodejs'
+
+// Match a service title from the DB to its seed metadata (code, type, etc.)
+function findSeedByTitle(title: string) {
+  const t = (title || '').trim()
+  if (/جواز/.test(t)) return SERVICES_SEED.find((s) => s.code === 'PASSPORT')
+  if (/بطاقة/.test(t)) return SERVICES_SEED.find((s) => s.code === 'ID-CARD')
+  if (/رخصة/.test(t)) return SERVICES_SEED.find((s) => s.code === 'LICENSE')
+  if (/سجل\s*تجاري|تجاري/.test(t)) return SERVICES_SEED.find((s) => s.code === 'BUSINESS')
+  if (/مخالفات/.test(t)) return SERVICES_SEED.find((s) => s.code === 'TRAFFIC')
+  if (/ضرائب|ضريبة/.test(t)) return SERVICES_SEED.find((s) => s.code === 'TAX')
+  return undefined
+}
 
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
     if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
-    const services = await db.service.findMany({ orderBy: { code: 'asc' } })
-    return json({
-      services: services.map((s) => ({
-        id: s.id, code: s.code, name: s.name, type: s.type, duration: s.duration,
-        validity: s.validity, price: s.price, requiresOfficeVisit: s.requiresOfficeVisit,
-        documents: JSON.parse(s.documents), features: JSON.parse(s.features),
-        notes: s.notes, iconName: s.iconName, adminRole: s.adminRole,
-      })),
+
+    const { data, error } = await supabase
+      .from('services')
+      .select('*')
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      console.error('admin/services GET error:', error.message)
+      return jsonError('فشل تحميل الخدمات', 500)
+    }
+
+    const services = (data || []).map((s: Record<string, unknown>) => {
+      const title = (s.title as string) || ''
+      const seed = findSeedByTitle(title)
+      const priceNum = typeof s.price === 'number' ? s.price : null
+      const durationDays = typeof s.duration_days === 'number' ? s.duration_days : null
+      return {
+        id: s.id as string,
+        code: seed?.code || title,
+        name: title,
+        title,
+        type: seed?.type || 'in_person_once',
+        duration: durationDays ? `${durationDays} أيام` : (seed?.duration || 'يتم التأكيد من المكتب'),
+        duration_days: durationDays,
+        validity: seed?.validity ?? null,
+        price: priceNum !== null && priceNum > 0
+          ? `${priceNum} ريال`
+          : (seed?.price || 'يتم التأكيد من المكتب'),
+        priceNumber: priceNum,
+        requiresOfficeVisit: seed?.requiresOfficeVisit ?? true,
+        documents: seed?.documents ?? [],
+        features: seed?.features ?? [],
+        notes: seed?.notes ?? null,
+        iconName: seed?.iconName || 'FileText',
+        adminRole: seed?.adminRole || 'admin_general',
+        is_active: s.is_active,
+      }
     })
+
+    return json({ services })
   })
 }
 
@@ -27,23 +71,37 @@ export async function POST(req: NextRequest) {
     const me = await getCurrentUser()
     if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const body = await req.json()
-    const { code, name, type, duration, price, documents, features } = body as {
-      code?: string; name?: string; type?: string; duration?: string; price?: string;
-      documents?: string[]; features?: string[]
+    const { name, price, duration_days, description } = body as {
+      name?: string; price?: number; duration_days?: number; description?: string
     }
-    if (!code || !name) return jsonError('الكود والاسم مطلوبان')
-    const existing = await db.service.findUnique({ where: { code } })
-    if (existing) return jsonError('كود الخدمة موجود مسبقاً', 409)
-    const svc = await db.service.create({
-      data: {
-        code, name, type: type || 'online_full', duration: duration || 'يتم التأكيد',
-        price: price || 'يتم التأكيد من المكتب',
-        documents: JSON.stringify(documents || []), features: JSON.stringify(features || []),
-        requiresOfficeVisit: type === 'in_person_once',
-      },
-    })
-    await db.activityLog.create({ data: { userId: me.id, action: 'service_create', details: `إضافة خدمة ${name}` } })
-    return json({ ok: true, service: svc })
+    if (!name) return jsonError('اسم الخدمة مطلوب')
+
+    const { data, error } = await supabase
+      .from('services')
+      .insert({
+        title: name,
+        description: description || null,
+        price: typeof price === 'number' ? price : 0,
+        duration_days: typeof duration_days === 'number' ? duration_days : 0,
+        is_active: true,
+      })
+      .select('id, title')
+      .single()
+
+    if (error) {
+      console.error('admin/services POST error:', error.message)
+      return jsonError('فشل إضافة الخدمة', 500)
+    }
+
+    try {
+      await supabase.from('audit_logs').insert({
+        user_id: me.id,
+        action: 'service_create',
+        details: `إضافة خدمة ${name}`,
+      })
+    } catch { /* ignore */ }
+
+    return json({ ok: true, service: data })
   })
 }
 
@@ -52,22 +110,37 @@ export async function PATCH(req: NextRequest) {
     const me = await getCurrentUser()
     if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const body = await req.json()
-    const { serviceId, price, name, duration } = body as {
-      serviceId?: string; price?: string; name?: string; duration?: string
+    const { serviceId, price, name, duration_days } = body as {
+      serviceId?: string; price?: number; name?: string; duration_days?: number
     }
     if (!serviceId) return jsonError('حدد الخدمة')
-    const s = await db.service.findUnique({ where: { id: serviceId } })
-    if (!s) return jsonError('الخدمة غير موجودة', 404)
-    const updated = await db.service.update({
-      where: { id: serviceId },
-      data: {
-        price: price ?? s.price,
-        name: name ?? s.name,
-        duration: duration ?? s.duration,
-      },
-    })
-    await db.activityLog.create({ data: { userId: me.id, action: 'service_edit', details: `تعديل خدمة ${updated.name}` } })
-    return json({ ok: true, service: updated })
+
+    const update: Record<string, unknown> = {}
+    if (typeof price === 'number') update.price = price
+    if (name) update.title = name
+    if (typeof duration_days === 'number') update.duration_days = duration_days
+
+    const { data, error } = await supabase
+      .from('services')
+      .update(update)
+      .eq('id', serviceId)
+      .select('id, title, price')
+      .single()
+
+    if (error) {
+      console.error('admin/services PATCH error:', error.message)
+      return jsonError('فشل تحديث الخدمة', 500)
+    }
+
+    try {
+      await supabase.from('audit_logs').insert({
+        user_id: me.id,
+        action: 'service_edit',
+        details: `تعديل خدمة ${data.title} - السعر: ${data.price}`,
+      })
+    } catch { /* ignore */ }
+
+    return json({ ok: true, service: data })
   })
 }
 
@@ -77,10 +150,31 @@ export async function DELETE(req: NextRequest) {
     if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const { serviceId } = await req.json() as { serviceId?: string }
     if (!serviceId) return jsonError('حدد الخدمة')
-    const s = await db.service.findUnique({ where: { id: serviceId } })
-    if (!s) return jsonError('الخدمة غير موجودة', 404)
-    await db.service.delete({ where: { id: serviceId } })
-    await db.activityLog.create({ data: { userId: me.id, action: 'service_delete', details: `حذف خدمة ${s.name}` } })
+
+    const { data: s } = await supabase
+      .from('services')
+      .select('title')
+      .eq('id', serviceId)
+      .single()
+
+    const { error } = await supabase
+      .from('services')
+      .delete()
+      .eq('id', serviceId)
+
+    if (error) {
+      console.error('admin/services DELETE error:', error.message)
+      return jsonError('فشل حذف الخدمة', 500)
+    }
+
+    try {
+      await supabase.from('audit_logs').insert({
+        user_id: me.id,
+        action: 'service_delete',
+        details: `حذف خدمة ${s?.title || serviceId}`,
+      })
+    } catch { /* ignore */ }
+
     return json({ ok: true })
   })
 }

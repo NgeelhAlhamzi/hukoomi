@@ -4,11 +4,14 @@ import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
 
+// Admin roles that may share the same email
+const ADMIN_ROLES = ['super_admin', 'passport', 'idcard', 'traffic', 'business']
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { phone, email, newPassword, code } = body as {
-      phone?: string; email?: string; newPassword?: string; code?: string
+    const { phone, email, username, newPassword, code } = body as {
+      phone?: string; email?: string; username?: string; newPassword?: string; code?: string
     }
 
     // Accept either phone or email as the identifier
@@ -21,14 +24,32 @@ export async function POST(req: NextRequest) {
     }
 
     // Look up user by phone OR email OR username
-    const { data: users } = await supabase
+    let query = supabase
       .from('users')
-      .select('id, phone, email, username')
-      .or(`phone.eq.${identifier},email.eq.${identifier},username.eq.${identifier}`)
-      .limit(1)
+      .select('id, phone, email, username, role')
+
+    if (username && username.trim()) {
+      // If username is provided (shared email case), match by username
+      query = query.eq('username', username.trim())
+    } else {
+      query = query.or(`phone.eq.${identifier},email.eq.${identifier},username.eq.${identifier}`)
+    }
+
+    const { data: users } = await query.limit(10)
 
     if (!users || users.length === 0) {
       return NextResponse.json({ error: 'الإيميل غير مسجل' }, { status: 404 })
+    }
+
+    // If multiple users share the email and no username was given, ask for username
+    if (users.length > 1 && !username) {
+      const allAdmins = users.every((u) => ADMIN_ROLES.includes(u.role))
+      if (allAdmins) {
+        return NextResponse.json({
+          error: 'هذا الإيميل مسجل لعدة حسابات. اكتب اسم المستخدم أيضاً (admin / passport / idcard / traffic / business).',
+          needUsername: true,
+        }, { status: 400 })
+      }
     }
 
     const userRow = users[0]
@@ -44,7 +65,6 @@ export async function POST(req: NextRequest) {
         .limit(1)
 
       if (resetError) {
-        // password_resets table may not exist yet — proceed without code verification
         console.log('password_resets table not available:', resetError.message)
       } else if (!resetRow || resetRow.length === 0) {
         return NextResponse.json({ error: 'الكود غير صحيح' }, { status: 400 })
@@ -56,7 +76,6 @@ export async function POST(req: NextRequest) {
         if (new Date(reset.expires_at) < new Date()) {
           return NextResponse.json({ error: 'انتهت صلاحية الكود' }, { status: 400 })
         }
-        // Mark code as used
         await supabase.from('password_resets').update({ used: true }).eq('id', reset.id)
       }
     }
@@ -86,6 +105,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'فشل تحديث كلمة المرور' }, { status: 500 })
     }
 
+    // Log to audit_logs
+    try {
+      await supabase.from('audit_logs').insert({
+        user_id: userRow.id,
+        action: 'password_reset',
+        details: `تغيير كلمة المرور (${userRow.username})`,
+      })
+    } catch { /* ignore */ }
+
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error('Forgot password error:', e)
@@ -97,21 +125,40 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json()
-    const { email } = body as { email?: string }
+    const { email, username } = body as { email?: string; username?: string }
     if (!email) {
       return NextResponse.json({ error: 'أدخل الإيميل المسجل' }, { status: 400 })
     }
 
     // Check if email is registered
-    const { data: users } = await supabase
+    let query = supabase
       .from('users')
-      .select('id, email')
-      .eq('email', email.trim())
-      .limit(1)
+      .select('id, email, username, role')
+
+    if (username && username.trim()) {
+      query = query.eq('username', username.trim())
+    } else {
+      query = query.eq('email', email.trim())
+    }
+
+    const { data: users } = await query.limit(10)
 
     if (!users || users.length === 0) {
       return NextResponse.json({ error: 'الإيميل غير مسجل' }, { status: 404 })
     }
+
+    // If multiple users share the email and no username was given, ask for username
+    if (users.length > 1 && !username) {
+      const allAdmins = users.every((u) => ADMIN_ROLES.includes(u.role))
+      if (allAdmins) {
+        return NextResponse.json({
+          error: 'هذا الإيميل مسجل لعدة حسابات. اكتب اسم المستخدم أيضاً (admin / passport / idcard / traffic / business).',
+          needUsername: true,
+        }, { status: 400 })
+      }
+    }
+
+    const userRow = users[0]
 
     // Generate 6-digit code
     const resetCode = String(Math.floor(100000 + Math.random() * 900000))
@@ -120,19 +167,17 @@ export async function PUT(req: NextRequest) {
     // Try to store in password_resets table
     const { error: insertError } = await supabase.from('password_resets').insert({
       email: email.trim(),
+      username: userRow.username,
       code: resetCode,
       expires_at: expiresAt.toISOString(),
       used: false,
     })
 
     if (insertError) {
-      // Table may not exist — return the code directly (for development only)
       console.log('password_resets insert failed:', insertError.message)
       return NextResponse.json({ ok: true, code: resetCode, note: 'password_resets table not available' })
     }
 
-    // In production, send the code via email here.
-    // For now, return it (the frontend will display it).
     return NextResponse.json({ ok: true, code: resetCode })
   } catch (e) {
     console.error('Generate reset code error:', e)
