@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
+import { canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
 
@@ -9,7 +10,7 @@ export const runtime = 'nodejs'
 export async function GET(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const typeFilter = req.nextUrl.searchParams.get('type')
     const statusFilter = req.nextUrl.searchParams.get('status')
     const where: { type?: string; status?: string } = {}
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const body = await req.json()
     const { complaintId, action, response } = body as { complaintId?: string; action?: string; response?: string }
     if (!complaintId || !action) return jsonError('حدد الشكوى والإجراء')

@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
 import { DEFAULT_SETTINGS, SETTING_KEYS } from '@/lib/constants'
+import { isAdminRole, canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
 
@@ -10,7 +11,7 @@ export const runtime = 'nodejs'
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || !me.role.startsWith('admin_')) return jsonError('غير مصرح', 401)
+    if (!me || !isAdminRole(me.role)) return jsonError('غير مصرح', 401)
     const rows = await db.setting.findMany()
     const settings: Record<string, string> = { ...DEFAULT_SETTINGS }
     for (const r of rows) settings[r.key] = r.value
@@ -22,7 +23,7 @@ export async function GET() {
 export async function PATCH(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('ممنوع - صلاحية الأدمن العام فقط', 403)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('ممنوع - صلاحية الأدمن العام فقط', 403)
     const body = await req.json()
     const { key, value } = body as { key?: string; value?: string }
     if (!key || value === undefined) return jsonError('حدد المفتاح والقيمة')

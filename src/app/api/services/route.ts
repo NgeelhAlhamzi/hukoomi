@@ -59,10 +59,14 @@ export async function GET() {
         title,
         description: (s.description as string) || null,
         type: seed?.type || 'in_person_once',
-        duration: durationDays ? `${durationDays} أيام` : (s.duration as string) || '',
+        duration: durationDays ? `${durationDays} أيام` : (s.duration as string) || (seed?.duration || 'يتم التأكيد من المكتب'),
         duration_days: durationDays,
         validity: seed?.validity ?? null,
-        price: priceNum !== null ? `${priceNum} ريال` : (s.price as string) || 'يتم التأكيد من المكتب',
+        // Price: if DB has a real price (>0), show it. If 0 or null, use seed price
+        // (e.g., TRAFFIC = "مجاني للاستعلام", TAX = "يتم التأكيد من المكتب").
+        price: priceNum !== null && priceNum > 0
+          ? `${priceNum} ريال`
+          : (seed?.price || 'يتم التأكيد من المكتب'),
         priceNumber: priceNum,
         requiresOfficeVisit: seed?.requiresOfficeVisit ?? true,
         documents: docs.length > 0 ? docs : (seed?.documents ?? []),

@@ -1,37 +1,71 @@
 import { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
 
 export const runtime = 'nodejs'
 
-// GET citizen's own complaints
+// public.complaints columns (per supabase-schema.sql + supabase-complaints.ts):
+//   id, tracking_number (NOT NULL), user_id (nullable), type, office_name,
+//   city, description, attachment_path, is_secret, status, admin_response,
+//   created_at, updated_at
+
+type ComplaintRow = {
+  id: string
+  tracking_number: string
+  user_id: string | null
+  type: string
+  office_name: string | null
+  city: string | null
+  description: string
+  attachment_path: string | null
+  is_secret: boolean
+  status: string
+  admin_response: string | null
+  created_at: string
+  updated_at: string | null
+}
+
+function toCamel(c: ComplaintRow) {
+  return {
+    id: c.id,
+    trackingNumber: c.tracking_number,
+    userId: c.user_id,
+    type: c.type,
+    officeName: c.office_name,
+    city: c.city,
+    description: c.description,
+    attachmentPath: c.attachment_path,
+    isSecret: c.is_secret,
+    status: c.status,
+    adminResponse: c.admin_response,
+    createdAt: c.created_at,
+    updatedAt: c.updated_at,
+  }
+}
+
+// GET citizen's own complaints (including secret ones they own).
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
     if (!me) return jsonError('غير مصرح', 401)
-    const complaints = await db.complaint.findMany({
-      where: { userId: me.id },
-      orderBy: { createdAt: 'desc' },
-    })
-    return json({
-      complaints: complaints.map((c) => ({
-        id: c.id,
-        trackingNumber: c.trackingNumber,
-        type: c.type,
-        officeName: c.officeName,
-        city: c.city,
-        description: c.description,
-        isSecret: c.isSecret,
-        status: c.status,
-        adminResponse: c.adminResponse,
-        createdAt: c.createdAt.toISOString(),
-      })),
-    })
+
+    const { data, error } = await supabase
+      .from('complaints')
+      .select('*')
+      .eq('user_id', me.id)
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      console.error('complaints GET:', error.message)
+      return json({ complaints: [] })
+    }
+
+    return json({ complaints: (data || []).map((c) => toCamel(c as ComplaintRow)) })
   })
 }
 
-// POST create new complaint
+// POST create new complaint. Generates a COM-YYYY-XXXX tracking number.
 export async function POST(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
@@ -67,14 +101,12 @@ export async function POST(req: NextRequest) {
     const validTypes = ['complaint', 'suggestion', 'extortion']
     if (!validTypes.includes(type)) return jsonError('نوع غير صحيح')
 
-    // Generate COM-2026-XXX tracking
+    // Generate COM-YYYY-XXXX tracking number (random suffix, no count race).
     const year = new Date().getFullYear()
-    const prefix = `COM-${year}-`
-    const count = await db.complaint.count({ where: { trackingNumber: { startsWith: prefix } } })
-    const seq = String(count + 1).padStart(3, '0')
-    const trackingNumber = `${prefix}${seq}`
+    const random = Math.random().toString(36).slice(2, 6).toUpperCase()
+    const trackingNumber = `COM-${year}-${random}`
 
-    // Save attachment
+    // Save attachment to /public/uploads (preserves existing on-disk behavior).
     let attachmentPath: string | null = null
     if (attachmentFile) {
       try {
@@ -89,28 +121,39 @@ export async function POST(req: NextRequest) {
         await writeFile(path.join(uploadsDir, fileName), buffer)
         attachmentPath = `/uploads/${fileName}`
       } catch {
-        // ignore
+        // ignore attachment errors
       }
     }
 
-    const complaint = await db.complaint.create({
-      data: {
-        trackingNumber,
-        userId: isSecret ? null : me.id,
+    const { data, error } = await supabase
+      .from('complaints')
+      .insert({
+        tracking_number: trackingNumber,
+        user_id: isSecret ? null : me.id,
         type,
-        officeName: officeName || null,
-        city: city || me.city,
+        office_name: officeName || null,
+        city: city || me.city || null,
         description,
-        attachmentPath,
-        isSecret,
+        attachment_path: attachmentPath,
+        is_secret: isSecret,
         status: 'pending',
-      },
-    })
+      })
+      .select('id, tracking_number')
+      .single()
 
-    await db.activityLog.create({
-      data: { userId: me.id, action: 'complaint_create', details: `${trackingNumber} (${type})` },
-    })
+    if (error) {
+      console.error('complaints POST:', error.message)
+      return jsonError('فشل حفظ الشكوى', 500)
+    }
 
-    return json({ ok: true, trackingNumber, id: complaint.id })
+    await supabase
+      .from('audit_logs')
+      .insert({
+        user_id: me.id,
+        action: 'complaint_create',
+        details: `${trackingNumber} (${type})`,
+      })
+
+    return json({ ok: true, trackingNumber, id: data?.id })
   })
 }

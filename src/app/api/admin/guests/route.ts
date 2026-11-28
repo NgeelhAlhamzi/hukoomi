@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
+import { canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
 
@@ -9,7 +10,7 @@ export const runtime = 'nodejs'
 export async function GET(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
 
     // Auto-delete visits older than 30 days
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)

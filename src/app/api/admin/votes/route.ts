@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
+import { canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
 
@@ -8,7 +9,7 @@ export const runtime = 'nodejs'
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const total = await db.vote.count()
     const userVotes = await db.vote.count({ where: { voterType: 'user' } })
     const guestVotes = await db.vote.count({ where: { voterType: 'guest' } })

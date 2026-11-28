@@ -2,13 +2,14 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser, hashPassword } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
+import { canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
 
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const users = await db.user.findMany({
       orderBy: { createdAt: 'desc' },
       select: {
@@ -29,7 +30,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const body = await req.json()
     const { name, phone, role, city, password } = body as {
       name?: string; phone?: string; role?: string; city?: string; password?: string
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const body = await req.json()
     const { userId, action, newPassword } = body as { userId?: string; action?: string; newPassword?: string }
     if (!userId || !action) return jsonError('حدد المستخدم والإجراء')

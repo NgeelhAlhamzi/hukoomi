@@ -2,13 +2,14 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
+import { canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
 
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const services = await db.service.findMany({ orderBy: { code: 'asc' } })
     return json({
       services: services.map((s) => ({
@@ -24,7 +25,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const body = await req.json()
     const { code, name, type, duration, price, documents, features } = body as {
       code?: string; name?: string; type?: string; duration?: string; price?: string;
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const body = await req.json()
     const { serviceId, price, name, duration } = body as {
       serviceId?: string; price?: string; name?: string; duration?: string
@@ -73,7 +74,7 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const { serviceId } = await req.json() as { serviceId?: string }
     if (!serviceId) return jsonError('حدد الخدمة')
     const s = await db.service.findUnique({ where: { id: serviceId } })

@@ -2,13 +2,14 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
+import { canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
 
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const offices = await db.office.findMany({ orderBy: { city: 'asc' }, include: { service: true } })
     return json({
       offices: offices.map((o) => ({
@@ -23,7 +24,7 @@ export async function GET() {
 export async function PATCH(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || me.role !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
     const body = await req.json()
     const { officeId, address, phone, manager, notes } = body as {
       officeId?: string; address?: string; phone?: string; manager?: string; notes?: string

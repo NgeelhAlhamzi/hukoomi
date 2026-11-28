@@ -1,29 +1,52 @@
 import { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
 
 export const runtime = 'nodejs'
 
+const VOTE_TARGET = 10000
+
 // GET vote count (public). Checks my-vote state for logged-in user OR guest device.
+// public.votes columns: id, user_id, device_id, phone, voter_type, city
 export async function GET(req: NextRequest) {
   return handleApiError(async () => {
-    const total = await db.vote.count()
-    const target = 10000
+    const { count, error } = await supabase
+      .from('votes')
+      .select('*', { count: 'exact', head: true })
+
+    if (error) {
+      console.error('votes GET count:', error.message)
+    }
+    const total = count || 0
+
     const me = await getCurrentUser()
     let myVote = false
     if (me) {
-      const existing = await db.vote.findFirst({ where: { userId: me.id } })
-      myVote = !!existing
+      const { data: existing } = await supabase
+        .from('votes')
+        .select('id')
+        .eq('user_id', me.id)
+        .limit(1)
+      myVote = !!(existing && existing.length > 0)
     } else {
-      // guest: check by device id header
       const deviceId = req.headers.get('x-device-id') || ''
       if (deviceId) {
-        const existing = await db.vote.findFirst({ where: { deviceId } })
-        myVote = !!existing
+        const { data: existing } = await supabase
+          .from('votes')
+          .select('id')
+          .eq('device_id', deviceId)
+          .limit(1)
+        myVote = !!(existing && existing.length > 0)
       }
     }
-    return json({ total, target, percent: Math.round((total / target) * 100), myVote })
+
+    return json({
+      total,
+      target: VOTE_TARGET,
+      percent: Math.round((total / VOTE_TARGET) * 100),
+      myVote,
+    })
   })
 }
 
@@ -44,28 +67,52 @@ export async function POST(req: NextRequest) {
 
     if (me) {
       // Registered user vote - one per user
-      const existing = await db.vote.findFirst({ where: { userId: me.id } })
-      if (existing) {
+      const { data: existing } = await supabase
+        .from('votes')
+        .select('id')
+        .eq('user_id', me.id)
+        .limit(1)
+      if (existing && existing.length > 0) {
         return jsonError('انت صوّتت من قبل، شكراً لك', 409)
       }
-      await db.vote.create({
-        data: { userId: me.id, phone: me.phone, city: me.city, voterType: 'user' },
+      const { error: insertErr } = await supabase.from('votes').insert({
+        user_id: me.id,
+        phone: me.phone,
+        city: city || me.city || null,
+        voter_type: 'user',
       })
+      if (insertErr) {
+        console.error('votes POST user insert:', insertErr.message)
+        return jsonError('فشل التصويت', 500)
+      }
     } else {
       // Guest vote - one per device id
       if (!deviceId) {
-        // generate a fallback device id
         deviceId = `dev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       }
-      const existing = await db.vote.findFirst({ where: { deviceId } })
-      if (existing) {
+      const { data: existing } = await supabase
+        .from('votes')
+        .select('id')
+        .eq('device_id', deviceId)
+        .limit(1)
+      if (existing && existing.length > 0) {
         return jsonError('انت صوّتت من قبل، شكراً لك', 409)
       }
-      await db.vote.create({
-        data: { deviceId, city, voterType: 'guest' },
+      const { error: insertErr } = await supabase.from('votes').insert({
+        device_id: deviceId,
+        city,
+        voter_type: 'guest',
       })
+      if (insertErr) {
+        console.error('votes POST guest insert:', insertErr.message)
+        return jsonError('فشل التصويت', 500)
+      }
     }
-    const total = await db.vote.count()
+
+    const { count } = await supabase
+      .from('votes')
+      .select('*', { count: 'exact', head: true })
+    const total = count || 0
     return json({ ok: true, total, number: total })
   })
 }

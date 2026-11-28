@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
 import { roleToDashboardUrl } from '@/lib/role-routing'
-import { LoginGate } from '@/components/shells/login-gate'
+import { GuestApp } from '@/components/shells/guest-app'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,12 +10,14 @@ export const dynamic = 'force-dynamic'
  *
  * Server-side logic:
  *  - If the user has a valid session cookie -> redirect to their role's dashboard.
- *  - If not -> render the AuthScreen (login / register / forgot-password).
+ *  - If not -> render the GuestApp (CitizenApp in guest mode + AuthRequiredDialog).
  *
- * No localStorage, no onLogin prop. The session lives in an httpOnly cookie
- * set by /api/auth/login. After successful login the client calls
- * window.location.href = roleToDashboardUrl(role) which reloads this route,
- * the server reads the cookie, and redirects to the right dashboard.
+ * Guests can browse services, pick a city, see service details, and use the
+ * Hukoomi assistant. When they try to start a request or access protected
+ * features, the AuthRequiredDialog opens. After login, the client redirects
+ * to the role-based dashboard via window.location.href.
+ *
+ * No localStorage, no onLogin prop. Session lives in an httpOnly cookie.
  */
 export default async function Home() {
   const user = await getCurrentUser()
@@ -24,5 +26,5 @@ export default async function Home() {
     redirect(roleToDashboardUrl(user.role))
   }
 
-  return <LoginGate />
+  return <GuestApp />
 }
