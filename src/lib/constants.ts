@@ -15,6 +15,7 @@ export const ADMIN_ROLES = [
   'idcard',
   'traffic',
   'business',
+  'tax_admin',
 ] as const
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -29,6 +30,7 @@ export const ROLE_LABELS: Record<string, string> = {
   admin_traffic: 'أدمن المرور',
   business: 'أدمن السجل التجاري',
   admin_business: 'أدمن السجل التجاري',
+  tax_admin: 'أدمن الضرائب',
 }
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -516,6 +518,7 @@ export const QUICK_LOGIN_ACCOUNTS = [
   { label: 'أدمن أحوال', phone: 'idcard', password: 'Id@2026', role: 'idcard' },
   { label: 'أدمن مرور', phone: 'traffic', password: 'Traffic@2026', role: 'traffic' },
   { label: 'أدمن سجل تجاري', phone: 'business', password: 'Business@2026', role: 'business' },
+  { label: 'أدمن ضرائب', phone: 'tax_admin', password: 'Tax@2026', role: 'tax_admin' },
   { label: 'مواطن', phone: 'najila', password: 'Najila@2026', role: 'citizen' },
 ] as const
 

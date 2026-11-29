@@ -154,6 +154,7 @@ export async function POST(req: NextRequest) {
     else if (role === 'idcard') redirect = '/dashboard/idcard'
     else if (role === 'traffic') redirect = '/dashboard/traffic'
     else if (role === 'business') redirect = '/dashboard/business'
+    else if (role === 'tax_admin') redirect = '/dashboard/tax'
     else redirect = '/dashboard/citizen'
 
     // Never return password_hash — only the fields listed in the spec

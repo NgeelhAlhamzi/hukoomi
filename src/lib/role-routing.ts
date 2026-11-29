@@ -11,6 +11,7 @@ export function roleToDashboardUrl(role: string): string {
   if (r === 'admin_idcard' || r === 'idcard') return '/dashboard/idcard'
   if (r === 'admin_traffic' || r === 'traffic') return '/dashboard/traffic'
   if (r === 'admin_business' || r === 'business') return '/dashboard/business'
+  if (r === 'tax_admin') return '/dashboard/tax'
   // default: citizen
   return '/dashboard/citizen'
 }
@@ -30,7 +31,8 @@ export function isAdminRole(role: string): boolean {
     r === 'admin_traffic' ||
     r === 'traffic' ||
     r === 'admin_business' ||
-    r === 'business'
+    r === 'business' ||
+    r === 'tax_admin'
   )
 }
 
@@ -45,6 +47,7 @@ export function canonicalRole(role: string): string {
   if (r === 'admin_idcard' || r === 'idcard') return 'admin_idcard'
   if (r === 'admin_traffic' || r === 'traffic') return 'admin_traffic'
   if (r === 'admin_business' || r === 'business') return 'admin_business'
+  if (r === 'tax_admin') return 'tax_admin'
   return 'citizen'
 }
 

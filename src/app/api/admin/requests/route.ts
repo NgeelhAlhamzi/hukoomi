@@ -17,6 +17,7 @@ function allowedServiceTitles(role: string): string[] | null {
   if (r === 'admin_idcard') return ['بطاقة شخصية', 'بطاقة']
   if (r === 'admin_traffic') return ['رخصة قيادة', 'رخصة', 'مخالفات مرور', 'مخالفات']
   if (r === 'admin_business') return ['سجل تجاري', 'سجل']
+  if (r === 'tax_admin') return ['ضرائب', 'سداد الضرائب']
   return []
 }
 
