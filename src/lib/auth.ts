@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import bcrypt from 'bcryptjs'
 import { supabase } from './supabase'
 import { jwtSign, jwtVerify, type JwtPayload } from './jwt'
@@ -33,11 +33,25 @@ export function verifySessionToken(token: string | undefined | null): JwtPayload
   return jwtVerify(token)
 }
 
+// Determine if the request is over HTTPS by checking x-forwarded-proto.
+// In production behind a reverse proxy (Caddy/Cloudflare), this header is set
+// to "https". In dev (plain HTTP), it's absent or "http".
+async function isSecureRequest(): Promise<boolean> {
+  try {
+    const h = await headers()
+    const xfp = h.get('x-forwarded-proto') || ''
+    return xfp.toLowerCase().includes('https')
+  } catch {
+    return false
+  }
+}
+
 export async function setSessionCookie(token: string) {
   const store = await cookies()
+  const secure = await isSecureRequest()
   store.set(TOKEN_COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure,
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 7, // 7 days
@@ -46,7 +60,14 @@ export async function setSessionCookie(token: string) {
 
 export async function clearSessionCookie() {
   const store = await cookies()
-  store.delete(TOKEN_COOKIE)
+  const secure = await isSecureRequest()
+  store.set(TOKEN_COOKIE, '', {
+    httpOnly: true,
+    secure,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  })
 }
 
 export async function getSessionCookie(): Promise<string | undefined> {

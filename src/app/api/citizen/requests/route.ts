@@ -129,6 +129,7 @@ export async function POST(req: NextRequest) {
     let requestType: string | null = null
     let draft = false
     let formData: Record<string, unknown> = {}
+    const files: { key: string; file: File }[] = []
 
     const contentType = req.headers.get('content-type') || ''
     if (contentType.includes('multipart/form-data')) {
@@ -139,6 +140,20 @@ export async function POST(req: NextRequest) {
       draft = form.get('draft') === 'true'
       const formDataStr = (form.get('formData') as string) || '{}'
       try { formData = JSON.parse(formDataStr) } catch { /* ignore */ }
+      // Collect uploaded files and validate them
+      const MAX_SIZE = 5 * 1024 * 1024 // 5MB
+      const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf']
+      for (const [key, value] of form.entries()) {
+        if (key.startsWith('file_') && value instanceof File) {
+          if (value.size > MAX_SIZE) {
+            return jsonError(`حجم الملف ${value.name} يتجاوز 5 ميجابايت`, 413)
+          }
+          if (value.type && !ALLOWED_TYPES.includes(value.type)) {
+            return jsonError(`نوع الملف ${value.name} غير مدعوم. مسموح فقط: صور أو PDF`, 415)
+          }
+          files.push({ key: key.replace('file_', ''), file: value })
+        }
+      }
     } else {
       const body = await req.json()
       serviceCode = body.serviceCode || null
@@ -150,14 +165,17 @@ export async function POST(req: NextRequest) {
 
     if (!serviceCode) return jsonError('حدد الخدمة')
 
-    // Look up the service by code (from SERVICES_SEED) then find in DB by title
+    // Look up the service by code (from SERVICES_SEED) then find in DB by title.
+    // Strip "ال" prefix from the seed name so "البطاقة" matches "بطاقة".
     const seed = SERVICES_SEED.find((s) => s.code === serviceCode)
     if (!seed) return jsonError('الخدمة غير موجودة', 404)
 
+    // Use the first significant keyword (without "ال") for the ILIKE search
+    const searchKeyword = seed.name.split(' ')[0].replace(/^ال/, '')
     const { data: service } = await supabase
       .from('services')
       .select('id, title, price, duration_days')
-      .ilike('title', `%${seed.name.split(' ')[0]}%`)
+      .ilike('title', `%${searchKeyword}%`)
       .limit(1)
     if (!service || service.length === 0) {
       return jsonError('الخدمة غير موجودة في قاعدة البيانات', 404)
@@ -232,6 +250,32 @@ export async function POST(req: NextRequest) {
       } catch { /* ignore */ }
       await notifyUser(me.id, 'تم استلام طلبك', `طلب ${serviceRow.title} برقم ${tracking} قيد المراجعة.`)
     }
+
+    // Save uploaded files to public/uploads (temporary — bucket 'documents' not available)
+    // and record them in application_documents.
+    for (const { key, file } of files) {
+      try {
+        const arrayBuffer = await file.arrayBuffer()
+        const buffer = Buffer.from(arrayBuffer)
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+        const fileName = `${newApp.id}_${key}_${Date.now()}_${safeName}`
+        const { writeFile, mkdir } = await import('fs/promises')
+        const path = await import('path')
+        const uploadsDir = path.join(process.cwd(), 'public', 'uploads')
+        await mkdir(uploadsDir, { recursive: true })
+        await writeFile(path.join(uploadsDir, fileName), buffer)
+        const filePath = `/uploads/${fileName}`
+        await supabase.from('application_documents').insert({
+          application_id: newApp.id,
+          file_name: file.name,
+          file_url: filePath,
+        })
+      } catch (e) {
+        console.error('File save error:', e)
+        // Non-fatal — request still created
+      }
+    }
+
     await auditLog(me.id, draft ? 'request_save_draft' : 'request_create', `${draft ? 'مسودة' : 'طلب جديد'} ${serviceRow.title} - ${tracking}`)
 
     return json({ ok: true, trackingNumber: tracking, id: newApp.id })
