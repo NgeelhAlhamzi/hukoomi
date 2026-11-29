@@ -1,4 +1,3 @@
-import { db } from '@/lib/db'
 import { getCurrentUser, getCurrentUserRaw } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
 
@@ -8,15 +7,23 @@ export async function GET() {
   return handleApiError(async () => {
     // Check raw status first to surface pending/rejected state to UI
     const raw = await getCurrentUserRaw()
-    if (raw && raw.status === 'pending_approval') {
-      return json({ user: null, pendingApproval: true })
-    }
-    if (raw && raw.status === 'rejected') {
-      return json({ user: null, rejected: true })
+    if (raw && !raw.is_active) {
+      return json({ user: null, suspended: true })
     }
     const me = await getCurrentUser()
     if (!me) return json({ user: null })
-    return json({ user: me })
+    // Return only safe fields — never password_hash
+    return json({
+      user: {
+        id: me.id,
+        full_name: me.name,
+        name: me.name,
+        username: me.username,
+        phone: me.phone,
+        email: me.email,
+        role: me.role,
+      },
+    })
   })
 }
 
@@ -26,3 +33,6 @@ export async function POST() {
     return json({ user: await getCurrentUser() })
   })
 }
+
+// Keep jsonError import used (some callers may rely on it)
+export { jsonError }

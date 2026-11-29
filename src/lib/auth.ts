@@ -1,15 +1,14 @@
 import { cookies } from 'next/headers'
 import bcrypt from 'bcryptjs'
 import { supabase } from './supabase'
+import { jwtSign, jwtVerify, type JwtPayload } from './jwt'
 
 const TOKEN_COOKIE = 'hukoomi_token'
 const SALT_ROUNDS = 10
 
 /**
- * Hash a password using bcrypt.
- * NOTE: This is used only by the legacy seed.ts for the local Prisma/SQLite DB.
- * For the production Supabase database, password hashing is done via the
- * `hash_password` SQL RPC (crypt() + gen_salt('bf')) — see supabase-crypt-migration.sql.
+ * Hash a password using bcrypt (compatible with pgcrypto's bf hashes).
+ * Used only on the server — never exposed to the client.
  */
 export function hashPassword(password: string): string {
   return bcrypt.hashSync(password, SALT_ROUNDS)
@@ -23,25 +22,22 @@ export function verifyPassword(password: string, hash: string): boolean {
   }
 }
 
-// Simple token = userId|randomHex. Stored server-side only verification via DB lookup.
-// The token itself isn't signed, but it's httpOnly + SameSite=Lax, and the userId
-// portion must match a real row in public.users for the session to be honored.
-export function generateToken(userId: string): string {
-  const rand = Math.random().toString(36).slice(2) + Date.now().toString(36)
-  return `${userId}|${rand}`
+// ===== Session (JWT in httpOnly cookie) =====
+
+export function createSessionToken(userId: string, role: string): string {
+  return jwtSign({ sub: userId, role })
 }
 
-export function parseToken(token: string | undefined | null): string | null {
+export function verifySessionToken(token: string | undefined | null): JwtPayload | null {
   if (!token) return null
-  const idx = token.indexOf('|')
-  if (idx < 0) return null
-  return token.slice(0, idx)
+  return jwtVerify(token)
 }
 
 export async function setSessionCookie(token: string) {
   const store = await cookies()
   store.set(TOKEN_COOKIE, token, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 7, // 7 days
@@ -58,22 +54,23 @@ export async function getSessionCookie(): Promise<string | undefined> {
   return store.get(TOKEN_COOKIE)?.value
 }
 
+// ===== Current user (from JWT + DB lookup) =====
+
 export type SafeUser = {
   id: string
   name: string
   phone: string
   email: string | null
-  idNumber: string | null
-  city: string
+  username: string | null
   role: string
   status: string
-  notificationsEnabled: boolean
-  theme?: string
+  is_active: boolean
 }
 
 async function fetchUserById(userId: string) {
   // public.users columns: id, full_name, phone, email, username, password_hash,
-  // role, is_active, created_at (no city / status columns).
+  // role, is_active, created_at.
+  // NEVER select password_hash here — this function is used by every API.
   const { data, error } = await supabase
     .from('users')
     .select('id, full_name, phone, email, username, role, is_active')
@@ -84,7 +81,7 @@ async function fetchUserById(userId: string) {
     return null
   }
   if (!data || data.length === 0) return null
-  const row = data[0] as {
+  return data[0] as {
     id: string
     full_name: string
     phone: string
@@ -93,15 +90,17 @@ async function fetchUserById(userId: string) {
     role: string
     is_active: boolean
   }
-  return row
 }
 
+/**
+ * Get the currently authenticated user from the JWT cookie + DB.
+ * Returns null if: no cookie, invalid JWT, user not found, or is_active=false.
+ */
 export async function getCurrentUser(): Promise<SafeUser | null> {
   const token = await getSessionCookie()
-  if (!token) return null
-  const userId = parseToken(token)
-  if (!userId) return null
-  const row = await fetchUserById(userId)
+  const payload = verifySessionToken(token)
+  if (!payload) return null
+  const row = await fetchUserById(payload.sub)
   if (!row) return null
   if (row.is_active === false) return null
   return {
@@ -109,33 +108,32 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
     name: row.full_name,
     phone: row.phone,
     email: row.email,
-    idNumber: null,
-    city: 'المكلا',
+    username: row.username,
     role: row.role,
     status: 'active',
-    notificationsEnabled: true,
+    is_active: true,
   }
 }
 
-// Like getCurrentUser but returns the user even if pending/rejected,
-// so login can surface the right error message.
-export async function getCurrentUserRaw(): Promise<(SafeUser & { status: string }) | null> {
+/**
+ * Like getCurrentUser but returns the user even if suspended,
+ * so login can surface the right error message.
+ */
+export async function getCurrentUserRaw(): Promise<SafeUser | null> {
   const token = await getSessionCookie()
-  if (!token) return null
-  const userId = parseToken(token)
-  if (!userId) return null
-  const row = await fetchUserById(userId)
+  const payload = verifySessionToken(token)
+  if (!payload) return null
+  const row = await fetchUserById(payload.sub)
   if (!row) return null
   return {
     id: row.id,
     name: row.full_name,
     phone: row.phone,
     email: row.email,
-    idNumber: null,
-    city: 'المكلا',
+    username: row.username,
     role: row.role,
     status: row.is_active === false ? 'suspended' : 'active',
-    notificationsEnabled: true,
+    is_active: row.is_active,
   }
 }
 
@@ -145,6 +143,10 @@ export async function requireUser(): Promise<SafeUser> {
   return u
 }
 
+/**
+ * Require the caller to be authenticated and have one of the given roles.
+ * Throws 'UNAUTHORIZED' (no session) or 'FORBIDDEN' (wrong role).
+ */
 export async function requireAdmin(roles: string[]): Promise<SafeUser> {
   const u = await getCurrentUser()
   if (!u) throw new Error('UNAUTHORIZED')

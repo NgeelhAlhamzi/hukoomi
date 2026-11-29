@@ -1,47 +1,48 @@
 import { supabase } from '@/lib/supabase'
 import bcrypt from 'bcryptjs'
+import { createSessionToken, setSessionCookie, validatePassword } from '@/lib/auth'
+import { auditLog } from '@/lib/app-actions'
 import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
 
-// Admin roles that may share the same email
 const ADMIN_ROLES = ['super_admin', 'passport', 'idcard', 'traffic', 'business']
 
+// POST: reset password using a code (or directly if demo_mode is on)
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { phone, email, username, newPassword, code } = body as {
-      phone?: string; email?: string; username?: string; newPassword?: string; code?: string
+    const { phone, email, username, code, newPassword } = body as {
+      phone?: string; email?: string; username?: string; code?: string; newPassword?: string
     }
 
-    // Accept either phone or email as the identifier
     const identifier = (email || phone || '').trim()
     if (!identifier || !newPassword) {
-      return NextResponse.json({ error: 'أدخل الإيميل/رقم الجوال وكلمة المرور الجديدة' }, { status: 400 })
+      return NextResponse.json({ error: 'أدخل الإيميل/الجوال وكلمة المرور الجديدة' }, { status: 400 })
     }
-    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-      return NextResponse.json({ error: 'كلمة المرور: 8 أحرف على الأقل، حرف كبير، رقم' }, { status: 400 })
+    const pwdErr = validatePassword(newPassword)
+    if (pwdErr) {
+      return NextResponse.json({ error: pwdErr }, { status: 400 })
     }
 
-    // Look up user by phone OR email OR username
+    // Look up user(s) by phone/email/username
     let query = supabase
       .from('users')
-      .select('id, phone, email, username, role')
+      .select('id, phone, email, username, role, is_active')
 
     if (username && username.trim()) {
-      // If username is provided (shared email case), match by username
       query = query.eq('username', username.trim())
     } else {
-      query = query.or(`phone.eq.${identifier},email.eq.${identifier},username.eq.${identifier}`)
+      query = query.or(`phone.eq.${identifier},email.ilike.${identifier.toLowerCase()},username.eq.${identifier}`)
     }
 
     const { data: users } = await query.limit(10)
 
     if (!users || users.length === 0) {
-      return NextResponse.json({ error: 'الإيميل غير مسجل' }, { status: 404 })
+      return NextResponse.json({ error: 'الحساب مو موجود' }, { status: 404 })
     }
 
-    // If multiple users share the email and no username was given, ask for username
+    // If multiple admins share the email, require username
     if (users.length > 1 && !username) {
       const allAdmins = users.every((u) => ADMIN_ROLES.includes(u.role))
       if (allAdmins) {
@@ -54,48 +55,44 @@ export async function POST(req: NextRequest) {
 
     const userRow = users[0]
 
-    // If a code is provided, verify it against the password_resets table (if it exists)
-    if (code) {
+    // Check if demo_mode is on. If yes, skip code verification.
+    let demoMode = false
+    try {
+      const { data: dm } = await supabase
+        .from('settings')
+        .select('value')
+        .eq('key', 'demo_mode')
+        .limit(1)
+      if (dm && dm.length > 0 && dm[0].value === 'true') {
+        demoMode = true
+      }
+    } catch { /* settings table may not exist */ }
+
+    // Verify the reset code (unless demo_mode)
+    if (!demoMode) {
+      if (!code) {
+        return NextResponse.json({ error: 'أدخل الكود' }, { status: 400 })
+      }
       const { data: resetRow, error: resetError } = await supabase
         .from('password_resets')
-        .select('id, expires_at, used')
-        .eq('email', userRow.email || identifier)
+        .select('id, phone, code, expires_at')
+        .eq('phone', userRow.phone || identifier)
         .eq('code', code)
         .order('created_at', { ascending: false })
         .limit(1)
-
-      if (resetError) {
-        console.log('password_resets table not available:', resetError.message)
-      } else if (!resetRow || resetRow.length === 0) {
+      if (resetError || !resetRow || resetRow.length === 0) {
         return NextResponse.json({ error: 'الكود غير صحيح' }, { status: 400 })
-      } else {
-        const reset = resetRow[0]
-        if (reset.used) {
-          return NextResponse.json({ error: 'هذا الكود مستخدم بالفعل' }, { status: 400 })
-        }
-        if (new Date(reset.expires_at) < new Date()) {
-          return NextResponse.json({ error: 'انتهت صلاحية الكود' }, { status: 400 })
-        }
-        await supabase.from('password_resets').update({ used: true }).eq('id', reset.id)
       }
+      const reset = resetRow[0]
+      if (new Date(reset.expires_at) < new Date()) {
+        return NextResponse.json({ error: 'انتهت صلاحية الكود' }, { status: 400 })
+      }
+      // Delete the used code
+      await supabase.from('password_resets').delete().eq('id', reset.id)
     }
 
-    // Hash the new password using crypt() via hash_password RPC (preferred).
-    // Fallback to bcryptjs if the RPC doesn't exist.
-    let hash: string | null = null
-    try {
-      const { data: rpcHash, error: rpcError } = await supabase.rpc('hash_password', {
-        plain_password: newPassword,
-      })
-      if (!rpcError && rpcHash) {
-        hash = rpcHash as string
-      }
-    } catch { /* fall back to bcrypt */ }
-
-    if (!hash) {
-      hash = bcrypt.hashSync(newPassword, 10)
-    }
-
+    // Update password_hash with bcrypt
+    const hash = bcrypt.hashSync(newPassword, 10)
     const { error: updateError } = await supabase
       .from('users')
       .update({ password_hash: hash })
@@ -105,49 +102,55 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'فشل تحديث كلمة المرور' }, { status: 500 })
     }
 
-    // Log to audit_logs
-    try {
-      await supabase.from('audit_logs').insert({
-        user_id: userRow.id,
-        action: 'password_reset',
-        details: `تغيير كلمة المرور (${userRow.username})`,
-      })
-    } catch { /* ignore */ }
+    await auditLog(userRow.id, 'password_reset', `تغيير كلمة المرور (${userRow.username})`)
+
+    // If the account is active, log them in directly
+    if (userRow.is_active !== false) {
+      const token = createSessionToken(userRow.id, userRow.role)
+      await setSessionCookie(token)
+      const role = (userRow.role || '').toLowerCase()
+      let redirect = '/dashboard/citizen'
+      if (role === 'super_admin') redirect = '/admin'
+      else if (['passport', 'idcard', 'traffic', 'business'].includes(role)) redirect = `/dashboard/${role}`
+      return NextResponse.json({ ok: true, redirect })
+    }
 
     return NextResponse.json({ ok: true })
   } catch (e) {
-    console.error('Forgot password error:', e)
+    console.error('Forgot password POST error:', e)
     return NextResponse.json({ error: 'فشل تحديث كلمة المرور' }, { status: 500 })
   }
 }
 
-// Generate a reset code and store it in password_resets (if the table exists)
+// PUT: generate a reset code and store it in password_resets
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json()
-    const { email, username } = body as { email?: string; username?: string }
-    if (!email) {
-      return NextResponse.json({ error: 'أدخل الإيميل المسجل' }, { status: 400 })
+    const { email, phone, username } = body as { email?: string; phone?: string; username?: string }
+
+    const identifier = (email || phone || '').trim()
+    if (!identifier) {
+      return NextResponse.json({ error: 'أدخل الإيميل أو الجوال' }, { status: 400 })
     }
 
-    // Check if email is registered
+    // Look up user(s)
     let query = supabase
       .from('users')
-      .select('id, email, username, role')
+      .select('id, phone, email, username, role')
 
     if (username && username.trim()) {
       query = query.eq('username', username.trim())
     } else {
-      query = query.eq('email', email.trim())
+      query = query.or(`phone.eq.${identifier},email.ilike.${identifier.toLowerCase()},username.eq.${identifier}`)
     }
 
     const { data: users } = await query.limit(10)
 
     if (!users || users.length === 0) {
-      return NextResponse.json({ error: 'الإيميل غير مسجل' }, { status: 404 })
+      return NextResponse.json({ error: 'الحساب مو موجود' }, { status: 404 })
     }
 
-    // If multiple users share the email and no username was given, ask for username
+    // If multiple admins share the email, require username
     if (users.length > 1 && !username) {
       const allAdmins = users.every((u) => ADMIN_ROLES.includes(u.role))
       if (allAdmins) {
@@ -164,21 +167,43 @@ export async function PUT(req: NextRequest) {
     const resetCode = String(Math.floor(100000 + Math.random() * 900000))
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000) // 10 minutes
 
-    // Try to store in password_resets table
+    // Delete old codes for this phone, then insert the new one
+    try {
+      await supabase.from('password_resets').delete().eq('phone', userRow.phone || identifier)
+    } catch { /* ignore */ }
+
     const { error: insertError } = await supabase.from('password_resets').insert({
-      email: email.trim(),
-      username: userRow.username,
+      phone: userRow.phone || identifier,
       code: resetCode,
       expires_at: expiresAt.toISOString(),
-      used: false,
     })
 
     if (insertError) {
-      console.log('password_resets insert failed:', insertError.message)
-      return NextResponse.json({ ok: true, code: resetCode, note: 'password_resets table not available' })
+      console.error('password_resets insert error:', insertError.message)
+      // If table doesn't exist, return the code directly (demo fallback)
+      return NextResponse.json({ ok: true, code: resetCode, demo: true })
     }
 
-    return NextResponse.json({ ok: true, code: resetCode })
+    // Check if demo_mode is on — if yes, show the code on screen
+    let demoMode = false
+    try {
+      const { data: dm } = await supabase
+        .from('settings')
+        .select('value')
+        .eq('key', 'demo_mode')
+        .limit(1)
+      if (dm && dm.length > 0 && dm[0].value === 'true') {
+        demoMode = true
+      }
+    } catch { /* settings table may not exist */ }
+
+    if (demoMode) {
+      return NextResponse.json({ ok: true, code: resetCode, demo: true })
+    }
+
+    // In production, we'd send the code via SMS here. Since there's no SMS,
+    // return "تم إرسال الكود" (the code is stored in password_resets for verification).
+    return NextResponse.json({ ok: true, message: 'تم إرسال الكود' })
   } catch (e) {
     console.error('Generate reset code error:', e)
     return NextResponse.json({ error: 'فشل إرسال الكود' }, { status: 500 })

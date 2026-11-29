@@ -1,94 +1,109 @@
 import { supabase } from '@/lib/supabase'
 import bcrypt from 'bcryptjs'
-import { generateToken, setSessionCookie } from '@/lib/auth'
+import { createSessionToken, setSessionCookie, validatePassword } from '@/lib/auth'
+import { auditLog } from '@/lib/app-actions'
 import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
 
+const VALID_CITIES = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز', 'أبين']
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { name, phone, email, password, confirmPassword } = body as {
-      name?: string; phone?: string; email?: string; password?: string; confirmPassword?: string
+    const { name, idNumber, phone, email, city, username, password, confirmPassword } = body as {
+      name?: string; idNumber?: string; phone?: string; email?: string
+      city?: string; username?: string; password?: string; confirmPassword?: string
     }
 
-    if (!name || !phone || !password) {
+    // Validate required fields
+    if (!name || !phone || !email || !username || !password) {
       return NextResponse.json({ error: 'كل الحقول المطلوبة يجب تعبئتها' }, { status: 400 })
     }
     if (confirmPassword !== password) {
       return NextResponse.json({ error: 'كلمتا المرور غير متطابقتين' }, { status: 400 })
     }
-    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
-      return NextResponse.json({ error: 'كلمة المرور: 8 أحرف على الأقل، حرف كبير، رقم' }, { status: 400 })
+    const pwdErr = validatePassword(password)
+    if (pwdErr) {
+      return NextResponse.json({ error: pwdErr }, { status: 400 })
+    }
+    if (!VALID_CITIES.includes(city || '')) {
+      return NextResponse.json({ error: 'المحافظة غير صحيحة' }, { status: 400 })
     }
 
-    // Check phone uniqueness
+    // Check uniqueness of phone, email, and username (for citizens — admins can share email)
     const { data: existing } = await supabase
       .from('users')
-      .select('id')
-      .eq('phone', phone.trim())
-      .limit(1)
+      .select('id, phone, email, username, role')
+      .or(`phone.eq.${phone.trim()},email.ilike.${email.trim().toLowerCase()},username.eq.${username.trim()}`)
+      .limit(5)
 
     if (existing && existing.length > 0) {
-      return NextResponse.json({ error: 'هذا الرقم مسجل مسبقاً، سجل دخول أو استخدم رقم ثاني' }, { status: 409 })
-    }
-
-    // Hash password.
-    // Preferred: crypt() + gen_salt('bf') via hash_password RPC (set up by supabase-final-fix.sql).
-    // Fallback: bcryptjs hash, used only while the hash_password function doesn't exist yet.
-    let hash: string | null = null
-    try {
-      const { data: rpcHash, error: rpcError } = await supabase.rpc('hash_password', {
-        plain_password: password,
-      })
-      if (!rpcError && rpcHash) {
-        hash = rpcHash as string
-      } else if (rpcError && !/could not find the function/i.test(rpcError.message)) {
-        console.error('hash_password RPC error:', rpcError.message)
+      for (const u of existing) {
+        // If the conflicting account is a citizen, block.
+        if (u.role === 'citizen') {
+          if (u.phone === phone.trim()) return NextResponse.json({ error: 'هذا الرقم مسجل مسبقاً' }, { status: 409 })
+          if ((u.email || '').toLowerCase() === email.trim().toLowerCase()) return NextResponse.json({ error: 'هذا الإيميل مسجل مسبقاً' }, { status: 409 })
+          if (u.username === username.trim()) return NextResponse.json({ error: 'اسم المستخدم مسجل مسبقاً' }, { status: 409 })
+        }
       }
-    } catch (e) {
-      console.error('hash_password exception:', e)
     }
 
-    if (!hash) {
-      // Fallback for environments where the hash_password RPC isn't installed yet.
-      hash = bcrypt.hashSync(password, 10)
-    }
+    const hash = bcrypt.hashSync(password, 10)
+    const fallbackEmail = email.trim().toLowerCase()
 
-    const fallbackEmail = email?.trim() || `${phone.trim()}@hukoomi.ye`
-
+    // INSERT into users (role is always 'citizen' — server ignores any role from client)
     const { data: newUser, error: insertError } = await supabase
       .from('users')
       .insert({
         full_name: name.trim(),
         phone: phone.trim(),
         email: fallbackEmail,
-        username: phone.trim(),
+        username: username.trim(),
         password_hash: hash,
         role: 'citizen',
         is_active: true,
       })
-      .select('id, full_name, phone, email, role')
+      .select('id, full_name, phone, email, username, role')
       .single()
 
     if (insertError || !newUser) {
-      console.error('Insert error:', insertError?.message)
+      console.error('Register insert error:', insertError?.message)
       return NextResponse.json({ error: 'فشل إنشاء الحساب' }, { status: 500 })
     }
 
-    // Save user session server-side via httpOnly cookie
-    const token = generateToken(newUser.id)
+    // Store city, id_number, and notif preference in settings (no columns on users)
+    const settingsRows = [
+      { key: `city:${newUser.id}`, value: city || 'المكلا' },
+      { key: `idnum:${newUser.id}`, value: idNumber?.trim() || '' },
+      { key: `notif:${newUser.id}`, value: 'true' },
+    ]
+    try {
+      await supabase.from('settings').upsert(settingsRows, { onConflict: 'key' })
+    } catch (e) {
+      console.error('Register settings upsert error:', e)
+      // Non-fatal — user can still log in
+    }
+
+    // Audit log
+    await auditLog(newUser.id, 'register', `تسجيل مواطن جديد: ${newUser.full_name}`)
+
+    // Create session and log in directly
+    const token = createSessionToken(newUser.id, newUser.role)
     await setSessionCookie(token)
+    await auditLog(newUser.id, 'login', 'دخول بعد التسجيل')
 
     return NextResponse.json({
       user: {
         id: newUser.id,
+        full_name: newUser.full_name,
         name: newUser.full_name,
+        username: newUser.username,
         phone: newUser.phone,
         email: newUser.email,
         role: newUser.role,
-        city: 'المكلا',
       },
+      redirect: '/dashboard/citizen',
     })
   } catch (e) {
     console.error('Register error:', e)

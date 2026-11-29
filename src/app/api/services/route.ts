@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { SERVICES_SEED } from '@/lib/constants'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
 
@@ -17,13 +17,30 @@ function findSeedByTitle(title: string) {
   return undefined
 }
 
-export async function GET() {
+// Escape special ILIKE pattern characters (% and _) so the user's search
+// string is treated literally.
+function escapeIlike(s: string): string {
+  return s.replace(/[%_\\]/g, '\\$&')
+}
+
+export async function GET(req: NextRequest) {
   try {
-    const { data, error } = await supabase
+    const searchParam = req.nextUrl.searchParams.get('search')?.trim() || ''
+
+    let query = supabase
       .from('services')
       .select('*')
       .eq('is_active', true)
       .order('created_at', { ascending: true })
+
+    // Apply search filter on title using ILIKE.
+    // Empty search returns all services.
+    if (searchParam) {
+      const escaped = escapeIlike(searchParam)
+      query = query.ilike('title', `%${escaped}%`)
+    }
+
+    const { data, error } = await query
 
     if (error) {
       console.error('Services error:', error.message)
@@ -31,9 +48,6 @@ export async function GET() {
     }
 
     // Map DB rows to the ServiceDTO shape the frontend expects.
-    // The DB only stores: id, title, description, price, duration_days, required_docs.
-    // We enrich each row with documents/features/etc. from SERVICES_SEED so the
-    // service-detail page has everything it needs without crashing on undefined.
     const mapped = (data || []).map((s: Record<string, unknown>) => {
       const title = (s.title as string) || (s.name as string) || ''
       const seed = findSeedByTitle(title)
@@ -50,6 +64,9 @@ export async function GET() {
           const parsed = JSON.parse(rawDocs)
           if (Array.isArray(parsed)) docs = parsed.filter((d): d is string => typeof d === 'string')
         } catch { /* ignore */ }
+      } else if (typeof rawDocs === 'string' && rawDocs.trim()) {
+        // Comma-separated or newline-separated docs
+        docs = rawDocs.split(/[,،\n]/).map((d) => d.trim()).filter(Boolean)
       }
 
       return {
