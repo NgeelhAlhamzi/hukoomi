@@ -23,7 +23,7 @@ import { useToast } from '@/hooks/use-toast'
 import { CURRENCY } from '@/lib/constants'
 import { FileText, MapPin, Trash2, Download, ChevronLeft, Inbox } from 'lucide-react'
 
-type Filter = 'all' | 'reviewing' | 'pending_fingerprint' | 'completed' | 'rejected'
+type Filter = 'all' | 'reviewing' | 'pending_fingerprint' | 'completed' | 'rejected' | 'drafts'
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'الكل' },
@@ -31,10 +31,13 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'pending_fingerprint', label: 'بانتظار البصمة' },
   { value: 'completed', label: 'تم' },
   { value: 'rejected', label: 'مرفوض' },
+  { value: 'drafts', label: 'مسودات' },
 ]
 
 export function CitizenRequests() {
   const selectRequest = useAppStore((s) => s.selectRequest)
+  const setCitizenView = useAppStore((s) => s.setCitizenView)
+  const selectService = useAppStore((s) => s.selectService)
   const { toast } = useToast()
 
   const [filter, setFilter] = useState<Filter>('all')
@@ -176,31 +179,59 @@ export function CitizenRequests() {
                 </div>
 
                 <div className="flex items-center gap-2 pt-1 flex-wrap">
-                  <Button
-                    size="sm"
-                    className="h-9"
-                    onClick={() => selectRequest(r.id)}
-                  >
-                    تتبع
-                    <ChevronLeft className="size-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-9 bg-white"
-                    onClick={() => downloadReceipt(r)}
-                  >
-                    <Download className="size-3.5" /> الإيصال
-                  </Button>
-                  {r.status !== 'completed' && r.status !== 'rejected' && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      onClick={() => setCancelId(r.id)}
-                    >
-                      <Trash2 className="size-3.5" /> إلغاء
-                    </Button>
+                  {r.isDraft ? (
+                    <>
+                      {/* Draft: "أكمل الطلب" + "حذف المسودة", no receipt */}
+                      <Button
+                        size="sm"
+                        className="h-9"
+                        onClick={() => {
+                          // Navigate to the service form to complete the draft
+                          if (r.serviceCode) selectService(r.serviceCode)
+                          setCitizenView('service-form')
+                        }}
+                      >
+                        أكمل الطلب
+                        <ChevronLeft className="size-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setCancelId(r.id)}
+                      >
+                        <Trash2 className="size-3.5" /> حذف المسودة
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        size="sm"
+                        className="h-9"
+                        onClick={() => selectRequest(r.id)}
+                      >
+                        تتبع
+                        <ChevronLeft className="size-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-9 bg-white"
+                        onClick={() => downloadReceipt(r)}
+                      >
+                        <Download className="size-3.5" /> الإيصال
+                      </Button>
+                      {r.status !== 'completed' && r.status !== 'rejected' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setCancelId(r.id)}
+                        >
+                          <Trash2 className="size-3.5" /> إلغاء
+                        </Button>
+                      )}
+                    </>
                   )}
                 </div>
 

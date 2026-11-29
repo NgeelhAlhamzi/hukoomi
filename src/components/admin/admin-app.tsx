@@ -329,11 +329,11 @@ function SidebarContent({
       </nav>
 
       {/* Bottom actions */}
-      <div className="p-3 border-t border-primary-foreground/10 space-y-2">
+      <div className="p-3 border-t border-primary-foreground/10 space-y-2 shrink-0">
         <Button
           type="button"
           variant="outline"
-          className="w-full justify-start gap-2 border-accent/40 text-primary-foreground hover:bg-accent hover:text-primary"
+          className="w-full justify-start gap-2 border-accent/40 text-accent hover:bg-accent hover:text-primary bg-accent/10"
           onClick={onPwd}
         >
           <KeyRound className="size-4" />
@@ -342,7 +342,7 @@ function SidebarContent({
         <Button
           type="button"
           variant="outline"
-          className="w-full justify-start gap-2 border-primary-foreground/20 text-primary-foreground hover:bg-primary-foreground/10"
+          className="w-full justify-start gap-2 border-red-400/40 text-red-300 hover:bg-red-500 hover:text-white bg-red-500/10"
           onClick={onLogout}
         >
           <LogOut className="size-4" />

@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Select,
@@ -20,7 +19,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import {
-  ArrowRight, Loader2, Upload, FileCheck2, X, Send, Save,
+  ArrowRight, Loader2, Upload, CheckCircle2, X, Send, Save, FileText,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -37,23 +36,24 @@ type ServiceFormDef = {
 const FORM_DEFS: Record<string, ServiceFormDef> = {
   PASSPORT: {
     textFields: [
-      { key: 'fullName', label: 'الاسم الثلاثي', required: true, placeholder: 'يُعبأ تلقائياً', readonly: true },
-      { key: 'idNumber', label: 'رقم الهوية', required: true },
-      { key: 'phone', label: 'رقم الجوال', required: true },
+      { key: 'fullName', label: 'الاسم الثلاثي', required: true, readonly: true },
+      { key: 'idNumber', label: 'رقم الهوية', required: true, readonly: true },
+      { key: 'phone', label: 'رقم الجوال', required: true, readonly: true },
       { key: 'city', label: 'المدينة', required: true, readonly: true },
     ],
     requestTypes: ['جديد', 'تجديد', 'بدل فاقد'],
     fileFields: [
       { key: 'idCardImage', label: 'صورة البطاقة الشخصية', required: true },
-      { key: 'oldPassport', label: 'الجواز القديم', required: false },
+      { key: 'oldPassport', label: 'الجواز القديم (للتجديد)', required: false },
       { key: 'photos4x6', label: 'صورتين 4x6 خلفية بيضاء', required: true },
       { key: 'taxCertificate', label: 'سند الضرائب', required: true },
     ],
   },
   'ID-CARD': {
     textFields: [
-      { key: 'fullName', label: 'الاسم', required: true, placeholder: 'يُعبأ تلقائياً', readonly: true },
-      { key: 'idNumber', label: 'رقم الهوية', required: true },
+      { key: 'fullName', label: 'الاسم', required: true, readonly: true },
+      { key: 'idNumber', label: 'رقم الهوية', required: true, readonly: true },
+      { key: 'phone', label: 'رقم الجوال', required: true, readonly: true },
       { key: 'city', label: 'المدينة', required: true, readonly: true },
     ],
     requestTypes: ['أول مرة', 'تجديد', 'بدل فاقد', 'بدل تالف'],
@@ -65,6 +65,9 @@ const FORM_DEFS: Record<string, ServiceFormDef> = {
   },
   BUSINESS: {
     textFields: [
+      { key: 'fullName', label: 'الاسم', required: true, readonly: true },
+      { key: 'phone', label: 'رقم الجوال', required: true, readonly: true },
+      { key: 'city', label: 'المدينة', required: true, readonly: true },
       { key: 'shopName', label: 'اسم المحل', required: true, placeholder: 'مثال: محل البركة' },
       { key: 'activityType', label: 'نوع النشاط', required: true, placeholder: 'مثال: بقالة' },
       { key: 'shopAddress', label: 'عنوان المحل', required: true, placeholder: 'مثال: المكلا - شارع 22' },
@@ -79,20 +82,24 @@ const FORM_DEFS: Record<string, ServiceFormDef> = {
   },
   LICENSE: {
     textFields: [
-      { key: 'fullName', label: 'الاسم', required: true, placeholder: 'يُعبأ تلقائياً', readonly: true },
-      { key: 'idNumber', label: 'رقم الهوية', required: true },
+      { key: 'fullName', label: 'الاسم', required: true, readonly: true },
+      { key: 'idNumber', label: 'رقم الهوية', required: true, readonly: true },
+      { key: 'phone', label: 'رقم الجوال', required: true, readonly: true },
       { key: 'city', label: 'المدينة', required: true, readonly: true },
     ],
     requestTypes: ['جديدة', 'تجديد', 'بدل فاقد', 'إضافة فئة'],
     fileFields: [
       { key: 'idCardImage', label: 'البطاقة الشخصية', required: true },
-      { key: 'oldLicense', label: 'الرخصة القديمة', required: false },
+      { key: 'oldLicense', label: 'الرخصة القديمة (للتجديد)', required: false },
       { key: 'eyeTest', label: 'فحص النظر', required: true },
       { key: 'photos', label: 'صورتين', required: true },
     ],
   },
   TRAFFIC: {
     textFields: [
+      { key: 'fullName', label: 'الاسم', required: true, readonly: true },
+      { key: 'phone', label: 'رقم الجوال', required: true, readonly: true },
+      { key: 'city', label: 'المدينة', required: true, readonly: true },
       { key: 'plateNumber', label: 'رقم اللوحة', required: true, placeholder: 'مثال: أ ب ج 1234' },
     ],
     requestTypes: ['استعلام عن المخالفات', 'دفع المخالفة', 'اعتراض على مخالفة'],
@@ -100,12 +107,13 @@ const FORM_DEFS: Record<string, ServiceFormDef> = {
   },
   TAX: {
     textFields: [
+      { key: 'fullName', label: 'الاسم', required: true, readonly: true },
+      { key: 'idNumber', label: 'رقم الهوية', required: true, readonly: true },
+      { key: 'phone', label: 'رقم الجوال', required: true, readonly: true },
+      { key: 'city', label: 'المدينة', required: true, readonly: true },
       { key: 'shopName', label: 'اسم المحل / الشركة', required: true, placeholder: 'مثال: محل البركة' },
-      { key: 'activityType', label: 'نوع النشاط', required: true, placeholder: 'مثال: بقالة' },
       { key: 'commercialRecord', label: 'رقم السجل التجاري', required: true, placeholder: 'مثال: 12345' },
       { key: 'taxFileNumber', label: 'رقم الملف الضريبي', required: true, placeholder: 'مثال: 67890' },
-      { key: 'city', label: 'المدينة', required: true, readonly: true },
-      { key: 'amount', label: 'المبلغ - يتم التأكيد من المكتب', required: false, placeholder: 'يتم التأكيد من المكتب', readonly: true },
     ],
     requestTypes: ['سداد ضرائب', 'تجديد سجل'],
     fileFields: [
@@ -115,6 +123,7 @@ const FORM_DEFS: Record<string, ServiceFormDef> = {
   },
 }
 
+// ===== File upload field — compact, green success, single delete, small preview =====
 function FileUploadField({
   field,
   onChange,
@@ -125,6 +134,7 @@ function FileUploadField({
   const [fileName, setFileName] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [uploaded, setUploaded] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -136,14 +146,15 @@ function FileUploadField({
       setError('نوع الملف غير مدعوم. اختر صورة أو PDF')
       return
     }
-    // Validate size (10MB max)
-    if (file.size > 10 * 1024 * 1024) {
-      setError('حجم الملف كبير. الحد الأقصى 10 ميجابايت')
+    // Validate size (5MB max)
+    if (file.size > 5 * 1024 * 1024) {
+      setError('حجم الملف كبير. الحد الأقصى 5 ميجابايت')
       return
     }
     setFileName(file.name)
+    setUploaded(true)
     onChange(file)
-    // Preview for images
+    // Preview for images only
     if (file.type.startsWith('image/')) {
       const reader = new FileReader()
       reader.onload = () => setPreview(reader.result as string)
@@ -157,6 +168,7 @@ function FileUploadField({
     setFileName(null)
     setPreview(null)
     setError(null)
+    setUploaded(false)
     onChange(null)
     if (inputRef.current) inputRef.current.value = ''
   }
@@ -168,7 +180,6 @@ function FileUploadField({
         {field.required && <span className="text-destructive">*</span>}
       </Label>
 
-      {/* Hidden input - triggered by button click */}
       <input
         ref={inputRef}
         type="file"
@@ -177,24 +188,53 @@ function FileUploadField({
         accept="image/*,application/pdf"
       />
 
-      {/* Upload area */}
+      {/* Upload area — turns green when uploaded */}
       <div
-        onClick={() => inputRef.current?.click()}
-        className="flex items-center gap-2 p-3 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition bg-white"
+        onClick={() => !uploaded && inputRef.current?.click()}
+        className={cn(
+          'flex items-center gap-2 p-3 rounded-xl border-2 transition cursor-pointer bg-white',
+          uploaded
+            ? 'border-green-300 bg-green-50 cursor-default'
+            : 'border-dashed border-border hover:border-accent'
+        )}
       >
-        <div className="size-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-          {fileName ? <FileCheck2 className="size-5 text-green-600" /> : <Upload className="size-5 text-primary" />}
+        {/* Icon area: green check when uploaded, upload icon otherwise */}
+        <div className={cn(
+          'size-9 rounded-lg flex items-center justify-center shrink-0',
+          uploaded ? 'bg-green-100' : 'bg-primary/10'
+        )}>
+          {uploaded
+            ? <CheckCircle2 className="size-5 text-green-600" />
+            : <Upload className="size-5 text-primary" />
+          }
         </div>
+
+        {/* Filename + "تم الرفع" */}
         <div className="flex-1 min-w-0">
-          <p className={cn('text-sm font-medium truncate', fileName ? 'text-foreground' : 'text-muted-foreground')}>
-            {fileName || 'اضغط لاختيار ملف'}
-          </p>
+          {uploaded ? (
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm font-medium text-green-800 truncate">{fileName}</p>
+              <span className="text-xs text-green-600 font-semibold shrink-0">تم الرفع</span>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">اضغط لاختيار ملف</p>
+          )}
         </div>
-        {fileName && (
+
+        {/* Small image preview inside the box */}
+        {preview && (
+          <img src={preview} alt="معاينة" className="size-10 rounded object-cover shrink-0 border border-border" />
+        )}
+        {uploaded && !preview && (
+          <FileText className="size-5 text-muted-foreground shrink-0" />
+        )}
+
+        {/* Single neutral delete button */}
+        {uploaded && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); clearFile() }}
-            className="size-7 rounded-full bg-destructive/10 text-destructive flex items-center justify-center shrink-0 hover:bg-destructive hover:text-white transition"
+            className="size-7 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 flex items-center justify-center shrink-0 transition"
             aria-label="حذف الملف"
           >
             <X className="size-4" />
@@ -202,22 +242,7 @@ function FileUploadField({
         )}
       </div>
 
-      {/* Image preview */}
-      {preview && (
-        <div className="mt-2 relative">
-          <img src={preview} alt="معاينة" className="max-h-32 rounded-lg border border-border object-contain" />
-          <button
-            type="button"
-            onClick={clearFile}
-            className="absolute top-1 left-1 size-6 rounded-full bg-destructive text-white flex items-center justify-center text-xs"
-            aria-label="حذف"
-          >
-            <X className="size-3" />
-          </button>
-        </div>
-      )}
-
-      {/* Error message */}
+      {/* Error message — only for real errors */}
       {error && (
         <p className="text-xs text-destructive font-medium">{error}</p>
       )}
@@ -237,12 +262,14 @@ export function ServiceForm() {
   const [service, setService] = useState<ServiceDTO | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [savingDraft, setSavingDraft] = useState(false)
   const [textValues, setTextValues] = useState<Record<string, string>>({})
   const [requestType, setRequestType] = useState<string>('')
   const [files, setFiles] = useState<Record<string, File | null>>({})
+  const [idNumberMissing, setIdNumberMissing] = useState(false)
+  const [idNumberInput, setIdNumberInput] = useState('')
 
   useEffect(() => {
-    // Require auth to fill form
     if (!user) {
       requireAuth('سجل دخول عشان تقدم طلبك')
     }
@@ -253,24 +280,39 @@ export function ServiceForm() {
     async function fetchService() {
       setLoading(true)
       try {
+        // Fetch service
         const res = await fetch(`/api/services?city=${encodeURIComponent(city)}`)
         const data = await res.json()
         if (!active) return
         const svc = (data.services || []).find((s: ServiceDTO) => s.code === selectedServiceCode)
         setService(svc || null)
+
+        // Fetch user profile (idnum, city from settings)
+        let idNum = ''
+        let userCity = city
+        try {
+          const meRes = await fetch('/api/citizen/profile', { credentials: 'same-origin' })
+          if (meRes.ok) {
+            const meData = await meRes.json()
+            idNum = meData.idNumber || ''
+            userCity = meData.city || city
+          }
+        } catch { /* ignore */ }
+
         if (svc) {
           const def = FORM_DEFS[svc.code]
           if (def) {
-            // prefill from user
             const initials: Record<string, string> = {}
             for (const tf of def.textFields) {
               if (tf.key === 'fullName') initials[tf.key] = user?.name || ''
               else if (tf.key === 'phone') initials[tf.key] = user?.phone || ''
-              else if (tf.key === 'city') initials[tf.key] = city
-              else if (tf.key === 'idNumber') initials[tf.key] = user?.idNumber || ''
+              else if (tf.key === 'city') initials[tf.key] = userCity
+              else if (tf.key === 'idNumber') initials[tf.key] = idNum
             }
             setTextValues(initials)
             setRequestType(def.requestTypes[0] || '')
+            // If idNumber is missing, show an input field
+            if (!idNum) setIdNumberMissing(true)
           }
         }
       } catch {
@@ -283,20 +325,38 @@ export function ServiceForm() {
     return () => { active = false }
   }, [selectedServiceCode, city, user])
 
+  // Save idNumber to settings when the user types it
+  async function saveIdNumber() {
+    if (!idNumberInput.trim() || !user) return
+    try {
+      await fetch('/api/citizen/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ idNumber: idNumberInput.trim() }),
+      })
+      setTextValues((v) => ({ ...v, idNumber: idNumberInput.trim() }))
+      setIdNumberMissing(false)
+      toast({ title: 'تم حفظ رقم الهوية' })
+    } catch {
+      toast({ title: 'فشل حفظ رقم الهوية', variant: 'destructive' })
+    }
+  }
+
   async function handleSubmit(draft: boolean) {
     if (!service || !user) return
     const def = FORM_DEFS[service.code]
     if (!def) return
 
-    // validate required text fields
-    for (const tf of def.textFields) {
-      if (tf.required && !textValues[tf.key]?.trim()) {
-        toast({ title: 'أكمل الحقول المطلوبة', description: tf.label, variant: 'destructive' })
-        return
-      }
-    }
-    // validate required files (not for drafts)
+    // Validate required text fields (skip for drafts)
     if (!draft) {
+      for (const tf of def.textFields) {
+        if (tf.required && !textValues[tf.key]?.trim()) {
+          toast({ title: 'أكمل الحقول المطلوبة', description: tf.label, variant: 'destructive' })
+          return
+        }
+      }
+      // Validate required files
       for (const ff of def.fileFields) {
         if (ff.required && !files[ff.key]) {
           toast({ title: 'أكمل رفع الملفات المطلوبة', description: ff.label, variant: 'destructive' })
@@ -305,7 +365,12 @@ export function ServiceForm() {
       }
     }
 
-    setSubmitting(true)
+    if (draft) {
+      setSavingDraft(true)
+    } else {
+      setSubmitting(true)
+    }
+
     try {
       const formData = new FormData()
       formData.append('serviceCode', service.code)
@@ -313,7 +378,6 @@ export function ServiceForm() {
       formData.append('requestType', requestType)
       formData.append('draft', String(draft))
       formData.append('formData', JSON.stringify(textValues))
-      // attach files
       for (const ff of def.fileFields) {
         const f = files[ff.key]
         if (f) formData.append(`file_${ff.key}`, f, f.name)
@@ -322,20 +386,22 @@ export function ServiceForm() {
       const res = await fetch('/api/citizen/requests', {
         method: 'POST',
         body: formData,
+        credentials: 'same-origin',
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل إرسال الطلب')
+      if (!res.ok) throw new Error(data.error || 'فشل')
 
       if (draft) {
-        toast({ title: 'تم حفظ المسودة بنجاح ✓', description: `رقم المتابعة: ${data.trackingNumber}` })
-        // Stay on same page for drafts - do NOT navigate away
+        // Draft: no tracking number display, no notification, stay on page
+        toast({ title: 'تم حفظ المسودة' })
       } else {
-        toast({ title: 'تم إرسال طلبك بنجاح ✓', description: `رقم الطلب: ${data.trackingNumber}` })
+        toast({ title: 'تم إرسال طلبك بنجاح', description: `رقم الطلب: ${data.trackingNumber}` })
         selectRequest(data.id)
       }
     } catch (e) {
       toast({ title: 'خطأ', description: (e as Error).message, variant: 'destructive' })
     } finally {
+      setSavingDraft(false)
       setSubmitting(false)
     }
   }
@@ -388,10 +454,31 @@ export function ServiceForm() {
           </span>
           <div>
             <h1 className="text-base font-bold leading-tight">استمارة: {service.name}</h1>
-            <p className="text-xs opacity-80 mt-0.5">كود الخدمة: {service.code} · {city}</p>
+            <p className="text-xs opacity-80 mt-0.5">{textValues['city'] || city}</p>
           </div>
         </CardContent>
       </Card>
+
+      {/* ID number input (shown once if missing) */}
+      {idNumberMissing && (
+        <Card className="rounded-2xl border-accent/40">
+          <CardContent className="p-4 space-y-2">
+            <Label htmlFor="idnum-input">رقم الهوية <span className="text-destructive">*</span></Label>
+            <div className="flex gap-2">
+              <Input
+                id="idnum-input"
+                value={idNumberInput}
+                onChange={(e) => setIdNumberInput(e.target.value.replace(/[^0-9]/g, ''))}
+                placeholder="أدخل رقم الهوية"
+                className="h-12 text-base"
+                inputMode="numeric"
+              />
+              <Button type="button" onClick={saveIdNumber} className="h-12">حفظ</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">يُحفظ مرة واحدة في حسابك</p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Text fields */}
       <Card className="rounded-2xl border-border shadow-sm">
@@ -409,7 +496,7 @@ export function ServiceForm() {
                 onChange={(e) => setTextValues((v) => ({ ...v, [tf.key]: e.target.value }))}
                 placeholder={tf.placeholder}
                 readOnly={tf.readonly}
-                className={cn('h-12 text-base', tf.readonly && 'bg-secondary text-muted-foreground')}
+                className={cn('h-12 text-base', tf.readonly && 'bg-secondary text-muted-foreground cursor-not-allowed')}
               />
             </div>
           ))}
@@ -447,13 +534,13 @@ export function ServiceForm() {
         </Card>
       )}
 
-      {/* Action buttons */}
+      {/* Action buttons — separate loading states */}
       <div className="grid grid-cols-2 gap-2 sticky bottom-4 z-30 bg-secondary/80 backdrop-blur-sm rounded-xl p-3 border border-border shadow-lg">
         <Button
           type="button"
           size="lg"
           className="h-12 text-base"
-          disabled={submitting}
+          disabled={submitting || savingDraft}
           onClick={() => handleSubmit(false)}
         >
           {submitting ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-4" />}
@@ -464,10 +551,11 @@ export function ServiceForm() {
           size="lg"
           variant="outline"
           className="h-12 text-base bg-white"
-          disabled={submitting}
+          disabled={submitting || savingDraft}
           onClick={() => handleSubmit(true)}
         >
-          <Save className="size-4" /> احفظ كمسودة
+          {savingDraft ? <Loader2 className="size-5 animate-spin" /> : <Save className="size-4" />}
+          احفظ كمسودة
         </Button>
       </div>
     </div>

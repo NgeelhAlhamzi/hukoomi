@@ -45,7 +45,6 @@ export async function GET(req: NextRequest) {
       .select('id, tracking_number, user_id, service_id, service_title, applicant_name, phone, status, notes, created_at, updated_at')
       .eq('user_id', me.id)
       .order('created_at', { ascending: false })
-
     if (status && status !== 'all') {
       // Map filter values to DB statuses
       const statusMap: Record<string, string[]> = {
@@ -86,17 +85,26 @@ export async function GET(req: NextRequest) {
 
     return json({
       requests: rows.map((r: {
-        id: string; tracking_number: string; service_title: string | null
+        id: string; tracking_number: string; service_id: string; service_title: string | null
         status: string; notes: string | null; created_at: string; updated_at: string | null
       }) => {
         let notes: { city?: string; requestType?: string; rejectReason?: string; paymentMethod?: string } = {}
         try {
           notes = (typeof r.notes === 'string' ? JSON.parse(r.notes) : r.notes) || {}
         } catch { /* ignore */ }
+        // Infer serviceCode from service_title
+        const title = r.service_title || ''
+        const serviceCode = title.includes('جواز') ? 'PASSPORT'
+          : title.includes('بطاقة') ? 'ID-CARD'
+          : title.includes('رخصة') ? 'LICENSE'
+          : title.includes('مخالفات') ? 'TRAFFIC'
+          : title.includes('سجل') ? 'BUSINESS'
+          : title.includes('ضرائب') ? 'TAX'
+          : ''
         return {
           id: r.id,
           trackingNumber: r.tracking_number,
-          serviceCode: '',
+          serviceCode,
           serviceName: r.service_title || 'خدمة',
           city: notes.city || 'المكلا',
           status: r.status,
@@ -194,19 +202,74 @@ export async function POST(req: NextRequest) {
       } catch { /* ignore */ }
     }
 
-    // Check for duplicate open request (prevent double submission)
-    const { data: existing } = await supabase
-      .from('applications')
-      .select('id, tracking_number')
-      .eq('user_id', me.id)
-      .eq('service_id', serviceRow.id)
-      .not('status', 'in', '("completed","rejected","cancelled","draft")')
-      .limit(1)
-    if (existing && existing.length > 0 && !draft) {
-      return jsonError(`عندك طلب مفتوح لهذه الخدمة بالفعل، رقمه ${existing[0].tracking_number}`, 409)
+    // Check for duplicate open request (prevent double submission — non-draft only)
+    if (!draft) {
+      const { data: existing } = await supabase
+        .from('applications')
+        .select('id, tracking_number')
+        .eq('user_id', me.id)
+        .eq('service_id', serviceRow.id)
+        .not('status', 'in', '("completed","rejected","cancelled","draft")')
+        .limit(1)
+      if (existing && existing.length > 0) {
+        return jsonError(`عندك طلب مفتوح لهذه الخدمة بالفعل، رقمه ${existing[0].tracking_number}`, 409)
+      }
     }
 
-    // Generate tracking number
+    // For drafts: if there's an existing draft for the same service, update it instead of creating a new one
+    if (draft) {
+      const { data: existingDraft } = await supabase
+        .from('applications')
+        .select('id, tracking_number')
+        .eq('user_id', me.id)
+        .eq('service_id', serviceRow.id)
+        .eq('status', 'draft')
+        .limit(1)
+      if (existingDraft && existingDraft.length > 0) {
+        // Update the existing draft
+        const notes = JSON.stringify({
+          city: city || 'المكلا',
+          requestType: requestType || 'جديد',
+          formData,
+        })
+        const { error: updateErr } = await supabase
+          .from('applications')
+          .update({
+            notes,
+            request_type: requestType || 'جديد',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', existingDraft[0].id)
+        if (updateErr) {
+          return jsonError('فشل تحديث المسودة', 500)
+        }
+        // Save any new files
+        for (const { key, file } of files) {
+          try {
+            const arrayBuffer = await file.arrayBuffer()
+            const buffer = Buffer.from(arrayBuffer)
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+            const fileName = `${existingDraft[0].id}_${key}_${Date.now()}_${safeName}`
+            const { writeFile, mkdir } = await import('fs/promises')
+            const path = await import('path')
+            const uploadsDir = path.join(process.cwd(), 'public', 'uploads')
+            await mkdir(uploadsDir, { recursive: true })
+            await writeFile(path.join(uploadsDir, fileName), buffer)
+            await supabase.from('application_documents').insert({
+              application_id: existingDraft[0].id,
+              file_name: file.name,
+              file_url: `/uploads/${fileName}`,
+            })
+          } catch { /* ignore file errors */ }
+        }
+        // No notification, no tracking number, no history for drafts
+        return json({ ok: true, id: existingDraft[0].id, trackingNumber: null })
+      }
+    }
+
+    // Generate tracking number for both draft and non-draft.
+    // The tracking_number column has a NOT NULL constraint, so we must generate one
+    // even for drafts. This is documented in the "ناقص" table.
     const tracking = await generateTrackingNumber()
     if (!tracking) {
       return jsonError('تعذر إنشاء رقم الطلب، حاول مرة ثانية', 500)
@@ -239,7 +302,7 @@ export async function POST(req: NextRequest) {
       return jsonError('فشل حفظ الطلب', 500)
     }
 
-    // Insert status history (for non-draft)
+    // Insert status history + notification (for non-draft only)
     if (!draft) {
       try {
         await supabase.from('application_status_history').insert({
@@ -250,6 +313,7 @@ export async function POST(req: NextRequest) {
       } catch { /* ignore */ }
       await notifyUser(me.id, 'تم استلام طلبك', `طلب ${serviceRow.title} برقم ${tracking} قيد المراجعة.`)
     }
+    // Drafts: no notification, no history, no tracking number
 
     // Save uploaded files to public/uploads (temporary — bucket 'documents' not available)
     // and record them in application_documents.

@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescri
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { normalizeArabic } from '@/lib/normalize'
 import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart, MessageSquareWarning, X } from 'lucide-react'
 
 function TypeTag({ type }: { type: ServiceDTO['type'] }) {
@@ -40,8 +41,6 @@ export function CitizenHome() {
   const [error, setError] = useState('')
 
   const [search, setSearch] = useState('')
-  const [searchResults, setSearchResults] = useState<ServiceDTO[] | null>(null)
-  const [searching, setSearching] = useState(false)
   const [trackingInput, setTrackingInput] = useState('')
   const [trackOpen, setTrackOpen] = useState(false)
 
@@ -65,31 +64,17 @@ export function CitizenHome() {
     fetchData()
   }, [city])
 
-  // Debounced server-side search — calls /api/services?search=xxx
-  useEffect(() => {
-    const trimmed = search.trim()
-    if (!trimmed) {
-      setSearchResults(null)
-      setSearching(false)
-      return
-    }
-    setSearching(true)
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/services?search=${encodeURIComponent(trimmed)}`, { credentials: 'same-origin' })
-        const data = await res.json()
-        setSearchResults(data.services || [])
-      } catch {
-        setSearchResults([])
-      } finally {
-        setSearching(false)
-      }
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [search])
-
-  // `filtered` is what we render: search results if searching, otherwise all services
-  const filtered = searchResults !== null ? searchResults : services
+  // Instant local search — filter on already-loaded services, no debounce, no loading state.
+  // Normalizes both the query and the service title+description so that
+  // "بطاقه" matches "بطاقة" (ة→ه), "رخصه" matches "رخصة", etc.
+  const normalizedQuery = normalizeArabic(search)
+  const filtered = normalizedQuery
+    ? services.filter((s) => {
+        const title = normalizeArabic(s.name || '')
+        const desc = normalizeArabic(s.description || '')
+        return title.includes(normalizedQuery) || desc.includes(normalizedQuery)
+      })
+    : services
 
   const featured = services.slice(0, 3)
 
@@ -129,15 +114,10 @@ export function CitizenHome() {
             <X className="size-4" />
           </button>
         )}
-        {searching && (
-          <div className="absolute left-9 top-1/2 -translate-y-1/2">
-            <div className="size-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-          </div>
-        )}
       </div>
 
       {/* No search results */}
-      {searchResults !== null && !searching && filtered.length === 0 && (
+      {normalizedQuery && filtered.length === 0 && !loading && (
         <Card className="bg-white">
           <CardContent className="p-8 flex flex-col items-center text-center gap-3">
             <span className="flex items-center justify-center size-14 rounded-full bg-secondary">
@@ -323,73 +303,52 @@ export function CitizenHome() {
         </div>
       </section>
 
-      {/* Services directory */}
+      {/* Services directory — compact row list */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold text-primary">كل الخدمات</h2>
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {loading ? (
-          <div className="space-y-2">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-24 rounded-xl" />
-            ))}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {filtered.map((s) => (
-              <Card
-                key={s.code}
-                className="bg-white hover:border-accent transition-colors cursor-pointer"
-                onClick={() => selectService(s.code)}
-              >
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
-                    <span className="flex items-center justify-center size-12 rounded-xl bg-primary/10 shrink-0">
-                      <ServiceIcon name={s.iconName} className="size-6 text-primary" />
+        <Card className="bg-white">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-primary">الخدمات</h2>
+              <Button variant="ghost" size="sm" className="text-accent hover:text-accent hover:bg-accent/10 h-8 text-xs" onClick={() => setSearch('')}>
+                كل الخدمات
+              </Button>
+            </div>
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            {loading ? (
+              <div className="space-y-2">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Skeleton key={i} className="h-16 rounded-xl" />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {filtered.map((s) => (
+                  <button
+                    key={s.code}
+                    type="button"
+                    onClick={() => selectService(s.code)}
+                    className="w-full flex items-center gap-3 bg-primary/5 hover:bg-primary/10 rounded-xl p-3 transition-colors text-right"
+                  >
+                    <span className="flex items-center justify-center size-10 rounded-lg bg-primary shrink-0">
+                      <ServiceIcon name={s.iconName} className="size-5 text-accent" />
                     </span>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2 flex-wrap">
-                        <div>
-                          <p className="font-bold text-sm text-primary leading-tight">{s.name}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{s.duration}</p>
-                        </div>
-                        <TypeTag type={s.type} />
-                      </div>
-                      <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground flex-wrap">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="size-3.5" /> {s.duration}
-                        </span>
-                        {s.validity && (
-                          <span className="inline-flex items-center gap-1">
-                            <BadgeCheck className="size-3.5" /> {s.validity}
-                          </span>
-                        )}
-                      </div>
-                      <p className={cn('text-xs mt-1', s.price === 'يتم التأكيد من المكتب' ? 'text-muted-foreground' : 'text-primary font-semibold')}>
-                        {s.price}
+                      <p className="font-bold text-sm text-primary leading-tight">{s.name}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                        <Clock className="size-3" /> {s.duration}
                       </p>
-                      <div className="flex items-center justify-between mt-2">
-                        <span className="text-xs text-muted-foreground">
-                          {(SERVICE_STEPS[s.code]?.online.length || 0) + (SERVICE_STEPS[s.code]?.inPerson.length || 0)} خطوات
-                        </span>
-                        <Button variant="ghost" size="sm" className="text-accent hover:text-accent hover:bg-accent/10 h-9">
-                          عرض التفاصيل
-                          <ArrowLeft className="size-3.5" />
-                        </Button>
-                      </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-            {filtered.length === 0 && !loading && (
-              <p className="text-sm text-muted-foreground text-center py-8">لا توجد خدمات مطابقة لبحثك.</p>
+                    <TypeTag type={s.type} />
+                  </button>
+                ))}
+              </div>
             )}
-          </div>
-        )}
+          </CardContent>
+        </Card>
       </section>
 
       {/* Office info section */}

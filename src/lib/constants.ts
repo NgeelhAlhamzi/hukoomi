@@ -32,12 +32,18 @@ export const ROLE_LABELS: Record<string, string> = {
 }
 
 export const STATUS_LABELS: Record<string, string> = {
+  draft: 'مسودة',
+  pending_review: 'قيد المراجعة',
   reviewing: 'قيد المراجعة',
   pending_fingerprint: 'بانتظار البصمة',
   pending_payment_confirm: 'بانتظار تأكيد الدفع',
+  awaiting_payment_confirmation: 'بانتظار تأكيد الدفع',
+  accepted: 'مقبول',
+  fingerprint_done: 'تمت البصمة',
   ready_for_pickup: 'جاهز للاستلام',
   completed: 'تم',
   rejected: 'مرفوض',
+  cancelled: 'ملغى',
 }
 
 // User account status labels (incl. approval queue states)
@@ -49,12 +55,18 @@ export const USER_STATUS_LABELS: Record<string, string> = {
 }
 
 export const STATUS_COLORS: Record<string, string> = {
-  reviewing: 'bg-accent text-primary border-accent',           // gold bg, green text
-  pending_fingerprint: 'bg-accent text-primary border-accent', // gold bg, green text
+  draft: 'bg-gray-100 text-gray-600 border-gray-300',
+  pending_review: 'bg-accent text-primary border-accent',
+  reviewing: 'bg-accent text-primary border-accent',
+  pending_fingerprint: 'bg-accent text-primary border-accent',
   pending_payment_confirm: 'bg-accent text-primary border-accent',
-  ready_for_pickup: 'bg-[#E8F5E9] text-[#0B3D2E] border-[#A5D6A7]', // light green bg
-  completed: 'bg-[#E8F5E9] text-[#0B3D2E] border-[#A5D6A7]',  // light green bg
+  awaiting_payment_confirmation: 'bg-accent text-primary border-accent',
+  accepted: 'bg-blue-100 text-blue-800 border-blue-300',
+  fingerprint_done: 'bg-blue-100 text-blue-800 border-blue-300',
+  ready_for_pickup: 'bg-[#E8F5E9] text-[#0B3D2E] border-[#A5D6A7]',
+  completed: 'bg-[#E8F5E9] text-[#0B3D2E] border-[#A5D6A7]',
   rejected: 'bg-red-100 text-red-800 border-red-300',
+  cancelled: 'bg-gray-100 text-gray-600 border-gray-300',
 }
 
 // Services seed data
