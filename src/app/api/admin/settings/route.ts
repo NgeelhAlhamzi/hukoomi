@@ -2,10 +2,13 @@ import { NextRequest } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
-import { DEFAULT_SETTINGS, SETTING_KEYS } from '@/lib/constants'
+import { DEFAULT_SETTINGS } from '@/lib/constants'
 import { isAdminRole, canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
+
+// Allowed setting keys (whitelist)
+const ALLOWED_KEYS = ['hawala_phone', 'kuraimi_number', 'demo_mode']
 
 // GET all settings (admin only)
 export async function GET() {
@@ -15,9 +18,11 @@ export async function GET() {
 
     const settings: Record<string, string> = { ...DEFAULT_SETTINGS }
     try {
+      // Try the `settings` table (key-value)
       const { data, error } = await supabase
-        .from('payment_settings')
+        .from('settings')
         .select('key, value')
+        .in('key', ALLOWED_KEYS)
       if (!error && data) {
         for (const r of data) {
           settings[r.key] = r.value
@@ -28,26 +33,26 @@ export async function GET() {
   })
 }
 
-// PATCH update a setting (general admin only)
+// PATCH update a setting (super_admin / admin_general only)
 export async function PATCH(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('ممنوع - صلاحية الأدمن العام فقط', 403)
+    if (!me) return jsonError('غير مصرح', 401)
+    if (canonicalRole(me.role) !== 'admin_general' && me.role !== 'super_admin') {
+      return jsonError('ممنوع - صلاحية المدير العام فقط', 403)
+    }
     const body = await req.json()
     const { key, value } = body as { key?: string; value?: string }
     if (!key || value === undefined) return jsonError('حدد المفتاح والقيمة')
-    const allowed = Object.values(SETTING_KEYS) as string[]
-    if (!allowed.includes(key)) return jsonError('مفتاح غير مسموح', 400)
+    if (!ALLOWED_KEYS.includes(key)) return jsonError('مفتاح غير مسموح', 400)
 
-    // Upsert into payment_settings (table created by supabase-alter-table.sql)
-    // If table doesn't exist, the error is logged but we still return ok
+    // Upsert into the `settings` table
     const { error } = await supabase
-      .from('payment_settings')
+      .from('settings')
       .upsert({
         key,
-        value,
+        value: String(value),
         updated_at: new Date().toISOString(),
-        updated_by: me.id,
       }, { onConflict: 'key' })
 
     if (error) {

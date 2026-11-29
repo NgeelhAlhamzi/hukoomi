@@ -95,3 +95,82 @@ export async function PATCH(req: NextRequest) {
     return json({ ok: true, office: updated })
   })
 }
+
+// POST add a new office (super_admin only)
+export async function POST(req: NextRequest) {
+  return handleApiError(async () => {
+    const me = await getCurrentUser()
+    if (!me) return jsonError('غير مصرح', 401)
+    if (canonicalRole(me.role) !== 'admin_general' && me.role !== 'super_admin') return jsonError('ممنوع - صلاحية المدير العام فقط', 403)
+
+    const body = await req.json()
+    const { name, city, address, phone } = body as {
+      name?: string; city?: string; address?: string; phone?: string
+    }
+    if (!name || !city) return jsonError('الاسم والمدينة مطلوبان')
+
+    const { data: office, error } = await supabase
+      .from('offices')
+      .insert({
+        name: name.trim(),
+        city: city.trim(),
+        address: (address || 'يتم التأكيد من المكتب').trim(),
+        phone: (phone || 'يتم التأكيد من المكتب').trim(),
+      })
+      .select('id, name, city, address, phone')
+      .single()
+
+    if (error) {
+      console.error('admin/offices POST error:', error.message)
+      return jsonError('فشل إضافة المكتب', 500)
+    }
+
+    try {
+      await supabase.from('audit_logs').insert({
+        user_id: me.id,
+        action: 'office_create',
+        details: `إضافة مكتب ${office.name} (${office.city})`,
+      })
+    } catch { /* ignore */ }
+
+    return json({ ok: true, office })
+  })
+}
+
+// DELETE an office (super_admin only)
+export async function DELETE(req: NextRequest) {
+  return handleApiError(async () => {
+    const me = await getCurrentUser()
+    if (!me) return jsonError('غير مصرح', 401)
+    if (canonicalRole(me.role) !== 'admin_general' && me.role !== 'super_admin') return jsonError('ممنوع - صلاحية المدير العام فقط', 403)
+
+    const { officeId } = await req.json() as { officeId?: string }
+    if (!officeId) return jsonError('حدد المكتب')
+
+    const { data: o } = await supabase
+      .from('offices')
+      .select('name')
+      .eq('id', officeId)
+      .single()
+
+    const { error } = await supabase
+      .from('offices')
+      .delete()
+      .eq('id', officeId)
+
+    if (error) {
+      console.error('admin/offices DELETE error:', error.message)
+      return jsonError('فشل حذف المكتب', 500)
+    }
+
+    try {
+      await supabase.from('audit_logs').insert({
+        user_id: me.id,
+        action: 'office_delete',
+        details: `حذف مكتب ${o?.name || officeId}`,
+      })
+    } catch { /* ignore */ }
+
+    return json({ ok: true })
+  })
+}

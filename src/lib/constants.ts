@@ -141,7 +141,7 @@ export const SERVICES_SEED = [
     features: ['سداد ضرائب', 'تجديد سجل'],
     notes: 'هذه الخدمة لأصحاب المحلات والشركات، لتسهيل سداد الضرائب وتجديد السجل التجاري بدون مراجعة المكتب.',
     iconName: 'Receipt',
-    adminRole: 'admin_business',
+    adminRole: 'super_admin',
   },
 ] as const
 
