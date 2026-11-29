@@ -333,7 +333,7 @@ function SidebarContent({
         <Button
           type="button"
           variant="outline"
-          className="w-full justify-start gap-2 border-accent/40 text-accent hover:bg-accent hover:text-primary bg-accent/10"
+          className="w-full justify-start gap-2 border-accent bg-accent text-primary font-bold hover:bg-accent/90"
           onClick={onPwd}
         >
           <KeyRound className="size-4" />
@@ -342,7 +342,7 @@ function SidebarContent({
         <Button
           type="button"
           variant="outline"
-          className="w-full justify-start gap-2 border-red-400/40 text-red-300 hover:bg-red-500 hover:text-white bg-red-500/10"
+          className="w-full justify-start gap-2 border-red-400 bg-red-500 text-white font-bold hover:bg-red-600"
           onClick={onLogout}
         >
           <LogOut className="size-4" />

@@ -76,7 +76,7 @@ export function CitizenHome() {
       })
     : services
 
-  const featured = services.slice(0, 3)
+  const featured = filtered.slice(0, 3)
 
   const cityOffices = offices.filter((o) => o.city === city)
 

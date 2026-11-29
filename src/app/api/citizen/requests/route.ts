@@ -267,10 +267,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Generate tracking number for both draft and non-draft.
+    // Generate tracking number.
     // The tracking_number column has a NOT NULL constraint, so we must generate one
-    // even for drafts. This is documented in the "ناقص" table.
-    const tracking = await generateTrackingNumber()
+    // even for drafts. For drafts we use a "DRAFT-" prefix so they're distinguishable,
+    // and the real HUK-YYYY-NNN number is generated when the draft is submitted.
+    // (Documented in the "ناقص" table — would need ALTER TABLE to make tracking_number nullable.)
+    const tracking = draft
+      ? `DRAFT-${Date.now()}`
+      : await generateTrackingNumber()
     if (!tracking) {
       return jsonError('تعذر إنشاء رقم الطلب، حاول مرة ثانية', 500)
     }
@@ -398,11 +402,30 @@ export async function PATCH(req: NextRequest) {
       return json({ ok: true, status: result.status, progress: result.progress, label: result.label })
     }
 
+    if (action === 'delete_draft') {
+      // Only drafts can be deleted
+      if (row.status !== 'draft') return jsonError('لا يمكن حذف طلب غير مسودة', 400)
+      const { error: delErr } = await supabase
+        .from('applications')
+        .delete()
+        .eq('id', requestId)
+      if (delErr) return jsonError('فشل حذف المسودة', 500)
+      return json({ ok: true })
+    }
+
     if (action === 'submit_draft') {
       // Submit a draft → pending_review
+      // Generate a real tracking number for the submitted draft (replaces the DRAFT- placeholder)
+      const realTracking = await generateTrackingNumber()
+      if (realTracking) {
+        await supabase
+          .from('applications')
+          .update({ tracking_number: realTracking })
+          .eq('id', requestId)
+      }
       const result = await changeStatus(requestId, 'pending_review' as AppStatus, 'تم إرسال الطلب', me.id)
       if (!result.ok) return jsonError(result.error, result.status || 500)
-      return json({ ok: true, status: result.status, progress: result.progress, label: result.label })
+      return json({ ok: true, status: result.status, progress: result.progress, label: result.label, trackingNumber: realTracking })
     }
 
     return jsonError('إجراء غير معروف')
