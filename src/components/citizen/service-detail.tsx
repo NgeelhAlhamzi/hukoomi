@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import {
   ArrowRight, Clock, BadgeCheck, CheckCircle2, Loader2, CircleDashed,
-  MapPin, Phone, Copy, Map, FileText, Info, Save, Check, PhoneOff,
+  MapPin, Phone, Copy, Map, FileText, Info, Check, PhoneOff,
 } from 'lucide-react'
 
 function TypeTag({ type }: { type: ServiceDTO['type'] }) {
@@ -166,7 +166,6 @@ export function ServiceDetail() {
                 <h1 className="text-lg font-bold leading-tight">{service.name}</h1>
                 <TypeTag type={service.type} />
               </div>
-              <p className="text-xs font-mono opacity-80 mt-1">{service.code}</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -339,27 +338,16 @@ export function ServiceDetail() {
         <OfficeInfoBoxes confirmed={office.confirmed} />
       )}
 
-      {/* Action buttons */}
+      {/* Action button */}
       <div className="sticky bottom-4 z-30 bg-secondary/80 backdrop-blur-sm rounded-xl p-3 border border-border shadow-lg">
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            type="button"
-            size="lg"
-            className="h-12 text-base"
-            onClick={startRequest}
-          >
-            ابدأ الطلب الآن
-          </Button>
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            className="h-12 text-base bg-white"
-            onClick={startRequest}
-          >
-            <Save className="size-4" /> احفظ كمسودة
-          </Button>
-        </div>
+        <Button
+          type="button"
+          size="lg"
+          className="w-full h-12 text-base"
+          onClick={startRequest}
+        >
+          ابدأ الطلب الآن
+        </Button>
       </div>
 
       {/* Phone dialog */}

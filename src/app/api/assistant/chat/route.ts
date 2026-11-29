@@ -345,7 +345,7 @@ async function ruleBasedReply(
   if (m.includes('اشتي اسدد ضرايب') || lower.includes('ضرائب') || lower.includes('ضرايب')) {
     return `تمام، اش اسم المحل؟ واش رقم السجل التجاري؟`
   }
-  if (m.includes('عندي شكوى') || m.includes('ابتزوني') || lower.includes('شكوى') || lower.includes('ابتزاز')) {
+  if (m.includes('عندي شكوى') || m.includes('ابتزوني') || lower.includes('شكوى') || lower.includes('استغلال')) {
     return `أنا معك، اكتب لي ايش صار، وبلاغك بيكون سري تماماً، ولا يظهر اسمك لأي شخص.`
   }
   if (m.includes('عندي مخالفة') || lower.includes('مخالفة')) {

@@ -69,7 +69,7 @@ type ComplaintDTO = {
 const TYPE_LABELS: Record<ComplaintType, string> = {
   complaint: 'شكوى',
   suggestion: 'اقتراح',
-  extortion: 'تبليغ عن ابتزاز',
+  extortion: 'تبليغ عن استغلال',
 }
 
 const TYPE_BADGES: Record<ComplaintType, string> = {
@@ -100,7 +100,7 @@ const TYPE_FILTER_OPTIONS = [
   { value: 'all', label: 'الكل' },
   { value: 'complaint', label: 'شكوى' },
   { value: 'suggestion', label: 'اقتراح' },
-  { value: 'extortion', label: 'تبليغ عن ابتزاز' },
+  { value: 'extortion', label: 'تبليغ عن استغلال' },
   { value: 'secret', label: 'سري' },
 ] as const
 

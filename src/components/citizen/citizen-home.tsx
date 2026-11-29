@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescri
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
-import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart, MessageSquareWarning } from 'lucide-react'
+import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart, MessageSquareWarning, X } from 'lucide-react'
 
 function TypeTag({ type }: { type: ServiceDTO['type'] }) {
   if (type === 'online_full') {
@@ -40,14 +40,17 @@ export function CitizenHome() {
   const [error, setError] = useState('')
 
   const [search, setSearch] = useState('')
+  const [searchResults, setSearchResults] = useState<ServiceDTO[] | null>(null)
+  const [searching, setSearching] = useState(false)
   const [trackingInput, setTrackingInput] = useState('')
   const [trackOpen, setTrackOpen] = useState(false)
 
+  // Fetch all services + offices for the city
   async function fetchData() {
     setLoading(true)
     setError('')
     try {
-      const res = await fetch(`/api/services?city=${encodeURIComponent(city)}`)
+      const res = await fetch(`/api/services?city=${encodeURIComponent(city)}`, { credentials: 'same-origin' })
       const data = await res.json()
       setServices(data.services || [])
       setOffices(data.offices || [])
@@ -62,13 +65,31 @@ export function CitizenHome() {
     fetchData()
   }, [city])
 
-  const filtered = search.trim()
-    ? services.filter(
-        (s) =>
-          s.name.includes(search.trim()) ||
-          s.code.toLowerCase().includes(search.trim().toLowerCase()),
-      )
-    : services
+  // Debounced server-side search — calls /api/services?search=xxx
+  useEffect(() => {
+    const trimmed = search.trim()
+    if (!trimmed) {
+      setSearchResults(null)
+      setSearching(false)
+      return
+    }
+    setSearching(true)
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/services?search=${encodeURIComponent(trimmed)}`, { credentials: 'same-origin' })
+        const data = await res.json()
+        setSearchResults(data.services || [])
+      } catch {
+        setSearchResults([])
+      } finally {
+        setSearching(false)
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  // `filtered` is what we render: search results if searching, otherwise all services
+  const filtered = searchResults !== null ? searchResults : services
 
   const featured = services.slice(0, 3)
 
@@ -96,9 +117,39 @@ export function CitizenHome() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="ابحث عن خدمة... جواز، بطاقة، محل..."
-          className="pr-9 h-11 bg-white"
+          className="pr-9 pl-9 h-11 bg-white"
         />
+        {search.trim() && (
+          <button
+            type="button"
+            onClick={() => setSearch('')}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+            aria-label="مسح"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+        {searching && (
+          <div className="absolute left-9 top-1/2 -translate-y-1/2">
+            <div className="size-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+          </div>
+        )}
       </div>
+
+      {/* No search results */}
+      {searchResults !== null && !searching && filtered.length === 0 && (
+        <Card className="bg-white">
+          <CardContent className="p-8 flex flex-col items-center text-center gap-3">
+            <span className="flex items-center justify-center size-14 rounded-full bg-secondary">
+              <FileSearch className="size-7 text-muted-foreground" />
+            </span>
+            <p className="font-bold text-primary">ما لقينا خدمة بهذا الاسم</p>
+            <Button variant="outline" size="sm" onClick={() => setSearch('')}>
+              عرض كل الخدمات
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* What to do today */}
       <section className="space-y-3">
@@ -303,7 +354,7 @@ export function CitizenHome() {
                       <div className="flex items-start justify-between gap-2 flex-wrap">
                         <div>
                           <p className="font-bold text-sm text-primary leading-tight">{s.name}</p>
-                          <p className="text-xs text-muted-foreground font-mono mt-0.5">{s.code}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{s.duration}</p>
                         </div>
                         <TypeTag type={s.type} />
                       </div>

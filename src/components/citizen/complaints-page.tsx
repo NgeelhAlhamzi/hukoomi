@@ -42,7 +42,7 @@ type ComplaintType = 'complaint' | 'suggestion' | 'extortion'
 const TYPE_LABELS: Record<ComplaintType, string> = {
   complaint: 'شكوى',
   suggestion: 'اقتراح',
-  extortion: 'تبليغ عن ابتزاز',
+  extortion: 'تبليغ عن استغلال',
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -77,7 +77,7 @@ const TYPE_BUTTONS: {
 }[] = [
   { value: 'complaint', label: 'شكوى', icon: MessageSquareWarning },
   { value: 'suggestion', label: 'اقتراح', icon: Lightbulb },
-  { value: 'extortion', label: 'تبليغ عن ابتزاز', icon: ShieldAlert },
+  { value: 'extortion', label: 'تبليغ عن استغلال', icon: ShieldAlert },
 ]
 
 export function ComplaintsPage() {
@@ -203,7 +203,7 @@ export function ComplaintsPage() {
       <div className="space-y-1">
         <h1 className="text-xl font-bold text-primary">الشكاوى والاقتراحات</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          صوتك يوصلنا. ابعث لنا شكواك أو اقتراحك أو بلاغك عن ابتزاز بكل سرية وأمان.
+          صوتك يوصلنا. ابعث لنا شكواك أو اقتراحك أو بلاغك عن استغلال بكل سرية وأمان.
         </p>
       </div>
 
@@ -237,14 +237,6 @@ export function ComplaintsPage() {
           )
         })}
       </div>
-
-      {/* Secret extortion alert */}
-      <Alert className="bg-green-50 border-green-300 text-green-900">
-        <Lock className="size-4 text-green-700" />
-        <AlertDescription className="text-green-800 font-medium">
-          كل بلاغات الابتزاز سرية تماماً، ولا يظهر اسمك لأي شخص.
-        </AlertDescription>
-      </Alert>
 
       {/* Form */}
       <Card className="bg-white rounded-2xl">
@@ -365,7 +357,7 @@ export function ComplaintsPage() {
                   <p className="text-sm font-bold text-primary">إرسال بشكل سري</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {type === 'extortion'
-                      ? 'مفعّل تلقائياً لبلاغات الابتزاز'
+                      ? 'مفعّل تلقائياً لبلاغات الاستغلال'
                       : 'لن يظهر اسمك للمسؤول'}
                   </p>
                 </div>

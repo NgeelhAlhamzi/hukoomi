@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
     let query = supabase
       .from('applications')
       .select('id, tracking_number, user_id, service_id, service_title, applicant_name, phone, status, notes, created_at, updated_at')
+      .neq('status', 'draft') // Drafts don't appear in admin's list
       .order('created_at', { ascending: false })
 
     if (status && status !== 'all') {
