@@ -56,6 +56,21 @@ export function CitizenNotifications() {
     fetchNotifications()
   }, [fetchNotifications])
 
+  // When the page opens and there are unread notifications, mark them all as read
+  // automatically (the badge on the bell should disappear).
+  useEffect(() => {
+    if (!loading && notifications.some((n) => !n.read)) {
+      fetch('/api/citizen/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ markAllRead: true }),
+        credentials: 'same-origin',
+      }).then(() => {
+        setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+      }).catch(() => { /* ignore */ })
+    }
+  }, [loading, notifications])
+
   async function markRead(id: string) {
     try {
       await fetch('/api/citizen/notifications', {

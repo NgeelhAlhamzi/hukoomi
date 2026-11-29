@@ -232,57 +232,22 @@ export function CitizenHome() {
             </span>
           </Button>
 
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
-              >
-                <span className="flex items-center gap-3">
-                  <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
-                    <Building2 className="size-5 text-primary" />
-                  </span>
-                  <span className="text-right">
-                    <span className="block text-sm font-bold text-primary">أقرب مكتب لي</span>
-                    <span className="block text-xs text-muted-foreground">مكاتب {city}</span>
-                  </span>
-                </span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle>مكاتب {city}</SheetTitle>
-                <SheetDescription>قائمة المكاتب الحكومية المعتمدة في مدينتك.</SheetDescription>
-              </SheetHeader>
-              <div className="px-4 pb-6 space-y-3">
-                {cityOffices.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">لا توجد مكاتب معروضة في مدينتك.</p>
-                ) : (
-                  cityOffices.map((o) => (
-                    <Card key={o.id} className="bg-white">
-                      <CardContent className="p-4 space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-bold text-sm text-primary leading-snug">{o.name}</p>
-                          {o.confirmed && (
-                            <Badge className="bg-green-100 text-green-800 border-green-300 hover:bg-green-100 shrink-0">
-                              <BadgeCheck className="size-3" /> مؤكد
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground flex items-center gap-1">
-                          <MapPin className="size-3.5" /> {o.address}
-                        </p>
-                        {o.manager && (
-                          <p className="text-xs text-muted-foreground">المسؤول: {o.manager}</p>
-                        )}
-                      </CardContent>
-                    </Card>
-                  ))
-                )}
-              </div>
-            </SheetContent>
-          </Sheet>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
+            onClick={() => setCitizenView('offices')}
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
+                <Building2 className="size-5 text-primary" />
+              </span>
+              <span className="text-right">
+                <span className="block text-sm font-bold text-primary">أقرب مكتب لي</span>
+                <span className="block text-xs text-muted-foreground">مكاتب {city}</span>
+              </span>
+            </span>
+          </Button>
 
           <Button
             type="button"

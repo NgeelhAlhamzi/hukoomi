@@ -170,7 +170,7 @@ export function ComplaintsPage() {
 
       toast({
         title: 'تم استلام شكواك بنجاح',
-        description: `سيتم التواصل معك قريباً. شكراً لثقتك، صوتك مهم. رقم التتبع: ${data.trackingNumber}`,
+        description: `رقمها ${data.trackingNumber} بنرد خلال 3 أيام`,
       })
 
       // reset

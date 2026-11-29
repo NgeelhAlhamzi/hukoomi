@@ -101,10 +101,10 @@ export async function POST(req: NextRequest) {
     const validTypes = ['complaint', 'suggestion', 'extortion']
     if (!validTypes.includes(type)) return jsonError('نوع غير صحيح')
 
-    // Generate COM-YYYY-XXXX tracking number (random suffix, no count race).
+    // Generate SHK-YYYY-XXXX tracking number (random suffix, no count race).
     const year = new Date().getFullYear()
     const random = Math.random().toString(36).slice(2, 6).toUpperCase()
-    const trackingNumber = `COM-${year}-${random}`
+    const trackingNumber = `SHK-${year}-${random}`
 
     // Save attachment to /public/uploads (preserves existing on-disk behavior).
     let attachmentPath: string | null = null

@@ -13,6 +13,7 @@ import { RequestTracking } from '@/components/citizen/request-tracking'
 import { PaymentScreen } from '@/components/citizen/payment-screen'
 import { AboutPage } from '@/components/citizen/about-page'
 import { ComplaintsPage } from '@/components/citizen/complaints-page'
+import { OfficesPage } from '@/components/citizen/offices-page'
 import { AssistantPage } from '@/components/citizen/assistant-page'
 import { useAppStore, type CitizenView } from '@/store/use-app-store'
 
@@ -47,6 +48,7 @@ export function CitizenApp({ user: _user }: Props) {
         {view === 'notifications' && <CitizenNotifications />}
         {view === 'about' && <AboutPage />}
         {view === 'complaints' && <ComplaintsPage />}
+        {view === 'offices' && <OfficesPage />}
       </main>
       {showBottomNav && <BottomNav />}
     </div>
