@@ -24,26 +24,27 @@ import {
 import { cn } from '@/lib/utils'
 import { SERVICE_FORMS, LICENSE_MIN_AGE, calculateAge, type ServiceFormDef, type FileField } from '@/lib/service-forms'
 
-// ===== File upload field =====
+// ===== File upload field — all fields are editable, files saved to server =====
 function FileUploadField({
   field,
   onChange,
   age,
   requestType,
+  initialFile,
 }: {
   field: FileField
   onChange: (file: File | null) => void
   age: number | null
   requestType: string
+  initialFile?: { name: string; url: string } | null
 }) {
-  const [fileName, setFileName] = useState<string | null>(null)
+  const [fileName, setFileName] = useState<string | null>(initialFile?.name || null)
   const [fileSize, setFileSize] = useState<string | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
+  const [preview, setPreview] = useState<string | null>(initialFile?.url || null)
   const [error, setError] = useState<string | null>(null)
-  const [uploaded, setUploaded] = useState(false)
+  const [uploaded, setUploaded] = useState(!!initialFile)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Check if this field should be visible
   const shouldShow = () => {
     if (field.showForTypes && field.showForTypes.length > 0) {
       if (!field.showForTypes.includes(requestType)) return false
@@ -102,7 +103,7 @@ function FileUploadField({
         onClick={() => !uploaded && inputRef.current?.click()}
         className={cn(
           'flex items-center gap-2 p-3 rounded-xl border-2 transition cursor-pointer bg-white',
-          uploaded ? 'border-green-300 bg-green-50 cursor-default' : 'border-dashed border-border hover:border-accent',
+          uploaded ? 'border-green-300 bg-green-50' : 'border-dashed border-border hover:border-accent',
         )}
       >
         <div className={cn('size-9 rounded-lg flex items-center justify-center shrink-0', uploaded ? 'bg-green-100' : 'bg-primary/10')}>
@@ -147,9 +148,7 @@ function SubmissionSuccess({ trackingNumber, onTrack }: { trackingNumber: string
           انتظر مراجعة الموظف المختص، وبنرسل لك إشعار، لا تسوي شي الحين.
         </p>
       </div>
-      <Button onClick={onTrack} className="h-12 text-base">
-        تتبع طلبك
-      </Button>
+      <Button onClick={onTrack} className="h-12 text-base">تتبع طلبك</Button>
     </div>
   )
 }
@@ -168,27 +167,28 @@ export function ServiceForm() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [savingDraft, setSavingDraft] = useState(false)
-  const [step, setStep] = useState(1) // 1-4
+  const [step, setStep] = useState(1)
   const [formDef, setFormDef] = useState<ServiceFormDef | null>(null)
   const [textValues, setTextValues] = useState<Record<string, string>>({})
   const [requestType, setRequestType] = useState('')
   const [files, setFiles] = useState<Record<string, File | null>>({})
+  const [existingFiles, setExistingFiles] = useState<Record<string, { name: string; url: string } | null>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [dob, setDob] = useState('')
-  const [existingDraft, setExistingDraft] = useState<{ id: string } | null>(null)
+  const [existingDraftId, setExistingDraftId] = useState<string | null>(null)
   const [showDraftPrompt, setShowDraftPrompt] = useState(false)
   const [submitted, setSubmitted] = useState<{ trackingNumber: string; id: string } | null>(null)
   const [serviceInactive, setServiceInactive] = useState(false)
+  const [autoFilled, setAutoFilled] = useState(false)
 
   const TOTAL_STEPS = 4
   const age = calculateAge(dob)
 
   useEffect(() => {
-    if (!user) {
-      requireAuth('سجل دخول عشان تقدم طلبك')
-    }
+    if (!user) requireAuth('سجل دخول عشان تقدم طلبك')
   }, [user, requireAuth])
 
+  // Fetch service + check for existing draft
   useEffect(() => {
     let active = true
     async function fetchService() {
@@ -197,67 +197,70 @@ export function ServiceForm() {
         const res = await fetch(`/api/services?city=${encodeURIComponent(city)}`)
         const data = await res.json()
         if (!active) return
-        const svc = (data.services || []).find((s: { code?: string; name?: string; title?: string }) => {
-          const code = s.code || ''
-          const name = s.name || s.title || ''
-          return code === selectedServiceCode || name.includes(formDef?.title || '')
-        })
+        const svc = (data.services || []).find((s: { code?: string }) => s.code === selectedServiceCode)
         if (svc) {
           setServiceTitle(svc.name || svc.title || '')
-          // Check if service is inactive
-          if (svc.is_active === false) {
-            setServiceInactive(true)
-            return
-          }
+          if (svc.is_active === false) { setServiceInactive(true); return }
         }
         const def = SERVICE_FORMS[selectedServiceCode || '']
         if (def) {
           setFormDef(def)
           setRequestType(def.requestTypes[0] || '')
-          // Fetch user profile
-          let idNum = ''
-          let userCity = city
-          let userDob = ''
-          try {
-            const meRes = await fetch('/api/citizen/profile', { credentials: 'same-origin' })
-            if (meRes.ok) {
-              const meData = await meRes.json()
-              idNum = meData.idNumber || ''
-              userCity = meData.city || city
-            }
-          } catch { /* ignore */ }
-          // Fetch DOB from settings
-          if (user?.id) {
-            try {
-              const dobRes = await fetch(`/api/citizen/profile?field=dob`, { credentials: 'same-origin' })
-              if (dobRes.ok) {
-                const dobData = await dobRes.json()
-                userDob = dobData.dob || ''
-              }
-            } catch { /* ignore */ }
-          }
+          // Initialize empty text values — all editable
           const initials: Record<string, string> = {}
           for (const tf of def.textFields) {
-            if (tf.key === 'fullName') initials[tf.key] = user?.name || ''
-            else if (tf.key === 'phone') initials[tf.key] = user?.phone || ''
-            else if (tf.key === 'city') initials[tf.key] = userCity
-            else if (tf.key === 'idNumber') initials[tf.key] = idNum
-            else if (tf.key === 'dob') initials[tf.key] = userDob
+            initials[tf.key] = ''
           }
           setTextValues(initials)
-          setDob(userDob)
+
           // Check for existing draft
           if (user?.id && svc) {
             try {
               const reqsRes = await fetch('/api/citizen/requests?status=drafts', { credentials: 'same-origin' })
               if (reqsRes.ok) {
                 const reqsData = await reqsRes.json()
-                const draft = (reqsData.requests || []).find((r: { serviceName: string; status: string }) =>
+                const draft = (reqsData.requests || []).find((r: { serviceName: string; status: string; id: string; notes: string }) =>
                   r.status === 'draft' && (r.serviceName || '').includes(svc.name || svc.title || '')
                 )
                 if (draft) {
-                  setExistingDraft({ id: draft.id })
-                  setShowDraftPrompt(true)
+                  setExistingDraftId(draft.id)
+                  // Parse saved data from notes
+                  try {
+                    const savedData = JSON.parse(draft.notes || '{}')
+                    const savedForm = savedData.formData || {}
+                    const savedRequestType = savedData.requestType || def.requestTypes[0] || ''
+                    const savedDob = savedData.dob || savedForm.dob || ''
+
+                    // Restore text values
+                    const restored: Record<string, string> = {}
+                    for (const tf of def.textFields) {
+                      restored[tf.key] = savedForm[tf.key] || ''
+                    }
+                    setTextValues(restored)
+                    setRequestType(savedRequestType)
+                    if (savedDob) setDob(savedDob)
+
+                    // Fetch saved documents
+                    try {
+                      const docsRes = await fetch(`/api/citizen/requests/${draft.id}/documents`, { credentials: 'same-origin' })
+                      if (docsRes.ok) {
+                        const docsData = await docsRes.json()
+                        const savedFiles: Record<string, { name: string; url: string } | null> = {}
+                        for (const doc of (docsData.documents || [])) {
+                          // Match doc to field by file_name containing field key
+                          for (const ff of def.fileFields) {
+                            if (doc.file_name && doc.file_name.includes(ff.key)) {
+                              savedFiles[ff.key] = { name: doc.file_name, url: doc.file_url }
+                              break
+                            }
+                          }
+                        }
+                        setExistingFiles(savedFiles)
+                      }
+                    } catch { /* ignore */ }
+
+                    setShowDraftPrompt(true)
+                  } catch { /* ignore parse error */ }
                 }
               }
             } catch { /* ignore */ }
@@ -270,36 +273,56 @@ export function ServiceForm() {
     return () => { active = false }
   }, [selectedServiceCode, city, user])
 
+  // Auto-fill from user account
+  async function autoFill() {
+    try {
+      const meRes = await fetch('/api/citizen/profile', { credentials: 'same-origin' })
+      if (meRes.ok) {
+        const meData = await meRes.json()
+        setTextValues(v => ({
+          ...v,
+          fullName: meData.name || user?.name || v.fullName,
+          phone: meData.phone || user?.phone || v.phone,
+          city: meData.city || city || v.city,
+          idNumber: meData.idNumber || v.idNumber,
+        }))
+        if (meData.dob) setDob(meData.dob)
+        setAutoFilled(true)
+        toast({ title: 'تمت التعبئة التلقائية' })
+      }
+    } catch { /* ignore */ }
+  }
+
   function validateStep(currentStep: number): boolean {
     const newErrors: Record<string, string> = {}
     if (!formDef) return false
 
     if (currentStep === 1) {
-      // Request type is always required
       if (!requestType) newErrors.requestType = 'اختر نوع الطلب'
     }
     if (currentStep === 2) {
-      // Validate text fields
       for (const tf of formDef.textFields) {
-        // Check if field should be shown
         if (tf.showForTypes && !tf.showForTypes.includes(requestType)) continue
-        // DOB validation
         if (tf.key === 'dob') {
           if (!dob) {
             newErrors.dob = 'هذا الحقل مطلوب'
-          } else if (tf.minAge !== undefined) {
-            const calculatedAge = calculateAge(dob)
-            if (calculatedAge !== null && calculatedAge < tf.minAge) {
-              newErrors.dob = tf.ageErrorMessage || `الحد الأدنى للعمر هو ${tf.minAge} سنة`
-            }
-          }
-          // For license type, check specific age
-          if (selectedServiceCode === 'LICENSE' && tf.key === 'licenseType') {
+          } else if (selectedServiceCode === 'LICENSE') {
             const lt = textValues['licenseType'] || ''
             const minAge = LICENSE_MIN_AGE[lt]
             if (minAge && age !== null && age < minAge) {
               newErrors.licenseType = `الحد الأدنى لعمر رخصة ${lt} هو ${minAge} سنة`
             }
+          }
+          continue
+        }
+        if (tf.key === 'idNumber') {
+          const val = textValues[tf.key]?.trim() || ''
+          if (tf.required && !val) {
+            newErrors.idNumber = 'رقم الهوية مطلوب'
+          } else if (val && !/^\d+$/.test(val)) {
+            newErrors.idNumber = 'رقم الهوية غير صحيح'
+          } else if (val && val.length < 5) {
+            newErrors.idNumber = 'رقم الهوية غير صحيح'
           }
           continue
         }
@@ -309,25 +332,24 @@ export function ServiceForm() {
         if (tf.minWords && textValues[tf.key]) {
           const words = textValues[tf.key].trim().split(/\s+/).length
           if (words < tf.minWords) {
-            newErrors[tf.key] = tf.key === 'fullName' && selectedServiceCode === 'PASSPORT'
-              ? 'اكتب الاسم الرباعي'
-              : `اكتب ${tf.minWords} كلمات على الأقل`
+            newErrors[tf.key] = selectedServiceCode === 'PASSPORT' && tf.key === 'fullName'
+              ? 'اكتب الاسم الرباعي' : `اكتب ${tf.minWords} كلمات على الأقل`
           }
         }
       }
+      // Check hasPartner for BUSINESS
+      if (formDef.title === 'سجل تجاري' && !textValues['hasPartner']) {
+        newErrors.hasPartner = 'هذا الحقل مطلوب'
+      }
     }
-    if (currentStep === 3) {
-      // Validate required files
-      if (formDef.requiresDocuments) {
-        for (const ff of formDef.fileFields) {
-          if (ff.showForTypes && !ff.showForTypes.includes(requestType)) continue
-          if (ff.showIfAgeLessThan !== undefined && age !== null && age >= ff.showIfAgeLessThan) continue
-          if (ff.required) {
-            // Check eitherOf
-            if (ff.eitherOf && files[ff.eitherOf]) continue
-            if (!files[ff.key]) {
-              newErrors[ff.key] = 'هذا المستند مطلوب'
-            }
+    if (currentStep === 3 && formDef.requiresDocuments) {
+      for (const ff of formDef.fileFields) {
+        if (ff.showForTypes && !ff.showForTypes.includes(requestType)) continue
+        if (ff.showIfAgeLessThan !== undefined && age !== null && age >= ff.showIfAgeLessThan) continue
+        if (ff.required) {
+          if (ff.eitherOf && files[ff.eitherOf]) continue
+          if (!files[ff.key] && !existingFiles[ff.key]) {
+            newErrors[ff.key] = 'هذا المستند مطلوب'
           }
         }
       }
@@ -337,57 +359,38 @@ export function ServiceForm() {
   }
 
   function nextStep() {
-    if (validateStep(step)) {
-      setStep(s => Math.min(s + 1, TOTAL_STEPS))
-    }
+    if (validateStep(step)) setStep(s => Math.min(s + 1, TOTAL_STEPS))
   }
-
-  function prevStep() {
-    setStep(s => Math.max(s - 1, 1))
-  }
+  function prevStep() { setStep(s => Math.max(s - 1, 1)) }
 
   async function handleSubmit(draft: boolean) {
     if (!formDef || !user) return
-
-    // For non-draft: validate all steps
     if (!draft) {
-      // For traffic: no document validation
       if (formDef.isTrafficInquiry) {
-        // Just need plate number
         if (!textValues['plateNumber']?.trim()) {
-          toast({ title: 'أدخل رقم اللوحة', variant: 'destructive' })
-          return
+          toast({ title: 'أدخل رقم اللوحة', variant: 'destructive' }); return
         }
       } else {
         for (let s = 1; s <= 3; s++) {
-          if (!validateStep(s)) {
-            setStep(s)
-            toast({ title: 'أكمل الحقول المطلوبة', variant: 'destructive' })
-            return
-          }
+          if (!validateStep(s)) { setStep(s); toast({ title: 'أكمل الحقول المطلوبة', variant: 'destructive' }); return }
         }
       }
     }
-
     if (draft) setSavingDraft(true)
     else setSubmitting(true)
-
     try {
       const formData = new FormData()
       formData.append('serviceCode', selectedServiceCode || '')
       formData.append('city', textValues['city'] || city)
       formData.append('requestType', requestType)
       formData.append('draft', String(draft))
-      // Build notes as "field: value" lines
-      const notesLines: string[] = []
-      for (const [key, value] of Object.entries(textValues)) {
-        if (value) notesLines.push(`${key}: ${value}`)
+      // Include dob in textValues
+      const allValues = { ...textValues, dob }
+      formData.append('formData', JSON.stringify(allValues))
+      // If updating existing draft, include its ID
+      if (draft && existingDraftId) {
+        formData.append('draftId', existingDraftId)
       }
-      if (dob) notesLines.push(`dob: ${dob}`)
-      if (requestType) notesLines.push(`نوع الطلب: ${requestType}`)
-      formData.append('formData', JSON.stringify(textValues))
-      formData.append('notesLines', notesLines.join('\n'))
-
       // Append files
       if (formDef.fileFields) {
         for (const ff of formDef.fileFields) {
@@ -395,27 +398,21 @@ export function ServiceForm() {
           if (f) formData.append(`file_${ff.key}`, f, f.name)
         }
       }
-
       const res = await fetch('/api/citizen/requests', {
-        method: 'POST',
-        body: formData,
-        credentials: 'same-origin',
+        method: 'POST', body: formData, credentials: 'same-origin',
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'فشل')
-
       if (draft) {
         toast({ title: 'تم حفظ المسودة' })
-        setExistingDraft({ id: data.id })
+        setExistingDraftId(data.id)
       } else {
         // Delete existing draft if any
-        if (existingDraft) {
+        if (existingDraftId) {
           try {
             await fetch('/api/citizen/requests', {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              credentials: 'same-origin',
-              body: JSON.stringify({ requestId: existingDraft.id, action: 'delete_draft' }),
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+              body: JSON.stringify({ requestId: existingDraftId, action: 'delete_draft' }),
             })
           } catch { /* ignore */ }
         }
@@ -424,305 +421,215 @@ export function ServiceForm() {
     } catch (e) {
       toast({ title: 'خطأ', description: (e as Error).message, variant: 'destructive' })
     } finally {
-      setSavingDraft(false)
-      setSubmitting(false)
+      setSavingDraft(false); setSubmitting(false)
     }
   }
 
   if (loading) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-4 space-y-3">
-        <Skeleton className="h-10 w-32" />
-        <Skeleton className="h-32 rounded-xl" />
-        <Skeleton className="h-64 rounded-xl" />
+        <Skeleton className="h-10 w-32" /><Skeleton className="h-32 rounded-xl" /><Skeleton className="h-64 rounded-xl" />
       </div>
     )
   }
-
-  // Service inactive (e.g., TAX)
   if (serviceInactive || formDef?.isTax) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-10 text-center space-y-3">
-        <Button variant="ghost" onClick={() => setCitizenView('service-detail')} className="mb-2">
-          <ArrowRight className="size-4" /> رجوع
-        </Button>
+        <Button variant="ghost" onClick={() => setCitizenView('service-detail')} className="mb-2"><ArrowRight className="size-4" /> رجوع</Button>
         <p className="text-lg font-bold text-primary">قريباً</p>
         <p className="text-sm text-muted-foreground">هذه الخدمة غير متاحة حالياً</p>
       </div>
     )
   }
-
-  // Traffic inquiry — no form, just plate number
   if (formDef?.isTrafficInquiry) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-4 space-y-4">
-        <Button variant="ghost" onClick={() => setCitizenView('service-detail')} className="h-9 -mr-2">
-          <ArrowRight className="size-4" /> رجوع
-        </Button>
-        <Card className="bg-primary text-primary-foreground border-accent/30 rounded-2xl">
-          <CardContent className="p-4">
-            <h1 className="text-base font-bold">استعلام عن المخالفات</h1>
-          </CardContent>
-        </Card>
-        <Card className="rounded-2xl">
-          <CardContent className="p-4 space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="plate">رقم اللوحة <span className="text-destructive">*</span></Label>
-              <Input id="plate" value={textValues['plateNumber'] || ''} onChange={(e) => setTextValues(v => ({ ...v, plateNumber: e.target.value }))} placeholder="مثال: أ ب ج 1234" className="h-12 text-base" />
-            </div>
-            <div className="bg-secondary rounded-lg p-3">
-              <p className="text-sm text-muted-foreground">جاري الاستعلام من إدارة المرور، وبيوصلك إشعار.</p>
-            </div>
-            <Button onClick={() => handleSubmit(false)} disabled={submitting} className="w-full h-12">
-              {submitting ? <Loader2 className="size-5 animate-spin" /> : 'استعلام'}
-            </Button>
-          </CardContent>
-        </Card>
-        {submitted && (
-          <SubmissionSuccess trackingNumber={submitted.trackingNumber} onTrack={() => { selectRequest(submitted.id); setCitizenView('tracking') }} />
-        )}
+        <Button variant="ghost" onClick={() => setCitizenView('service-detail')} className="h-9 -mr-2"><ArrowRight className="size-4" /> رجوع</Button>
+        <Card className="bg-primary text-primary-foreground border-accent/30 rounded-2xl"><CardContent className="p-4"><h1 className="text-base font-bold">استعلام عن المخالفات</h1></CardContent></Card>
+        <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="plate">رقم اللوحة <span className="text-destructive">*</span></Label>
+            <Input id="plate" value={textValues['plateNumber'] || ''} onChange={(e) => setTextValues(v => ({ ...v, plateNumber: e.target.value }))} placeholder="مثال: أ ب ج 1234" className="h-12 text-base" />
+          </div>
+          <div className="bg-secondary rounded-lg p-3"><p className="text-sm text-muted-foreground">جاري الاستعلام من إدارة المرور، وبيوصلك إشعار.</p></div>
+          <Button onClick={() => handleSubmit(false)} disabled={submitting} className="w-full h-12">{submitting ? <Loader2 className="size-5 animate-spin" /> : 'استعلام'}</Button>
+        </CardContent></Card>
+        {submitted && <SubmissionSuccess trackingNumber={submitted.trackingNumber} onTrack={() => { selectRequest(submitted.id); setCitizenView('tracking') }} />}
       </div>
     )
   }
-
   if (!formDef) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-10 text-center">
-        <Button variant="ghost" onClick={() => setCitizenView('service-detail')} className="mb-2">
-          <ArrowRight className="size-4" /> رجوع
-        </Button>
-        <p className="text-muted-foreground">لا توجد استمارة لهذه الخدمة.</p>
-      </div>
-    )
+    return (<div className="mx-auto max-w-2xl px-4 py-10 text-center"><Button variant="ghost" onClick={() => setCitizenView('service-detail')} className="mb-2"><ArrowRight className="size-4" /> رجوع</Button><p className="text-muted-foreground">لا توجد استمارة لهذه الخدمة.</p></div>)
   }
-
-  // Draft prompt
-  if (showDraftPrompt && existingDraft) {
+  if (showDraftPrompt && existingDraftId) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-8 text-center space-y-4">
         <div className="bg-yellow-50 border border-yellow-300 rounded-xl p-6 space-y-3">
           <p className="text-base font-bold text-yellow-900">عندك طلب غير مكتمل، تكمله؟</p>
           <div className="flex gap-2 justify-center">
-            <Button onClick={() => { setShowDraftPrompt(false); setStep(1) }} className="bg-primary">
-              أكمل
-            </Button>
+            <Button onClick={() => setShowDraftPrompt(false)} className="bg-primary">أكمل</Button>
             <Button variant="outline" onClick={() => {
-              // Delete draft and start fresh
-              fetch('/api/citizen/requests', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'same-origin',
-                body: JSON.stringify({ requestId: existingDraft.id, action: 'delete_draft' }),
-              }).then(() => {
-                setExistingDraft(null)
-                setShowDraftPrompt(false)
-              }).catch(() => { /* ignore */ })
-            }} className="bg-white">
-              ابدأ من جديد
-            </Button>
+              fetch('/api/citizen/requests', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ requestId: existingDraftId, action: 'delete_draft' }) })
+                .then(() => { setExistingDraftId(null); setShowDraftPrompt(false); setExistingFiles({}) }).catch(() => {})
+            }} className="bg-white">ابدأ من جديد</Button>
           </div>
         </div>
       </div>
     )
   }
-
-  // Success page after submission
   if (submitted) {
-    return (
-      <SubmissionSuccess
-        trackingNumber={submitted.trackingNumber}
-        onTrack={() => { selectRequest(submitted.id); setCitizenView('tracking') }}
-      />
-    )
+    return <SubmissionSuccess trackingNumber={submitted.trackingNumber} onTrack={() => { selectRequest(submitted.id); setCitizenView('tracking') }} />
   }
 
   const stepLabels = ['نوع الطلب', 'البيانات', 'المستندات', 'مراجعة']
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-4 space-y-4">
-      <Button variant="ghost" onClick={() => setCitizenView('service-detail')} className="h-9 -mr-2">
-        <ArrowRight className="size-4" /> رجوع
-      </Button>
+      <Button variant="ghost" onClick={() => setCitizenView('service-detail')} className="h-9 -mr-2"><ArrowRight className="size-4" /> رجوع</Button>
 
-      {/* Header with service name */}
       <Card className="bg-primary text-primary-foreground border-accent/30 rounded-2xl">
         <CardContent className="p-4 flex items-center gap-3">
-          <span className="flex items-center justify-center size-12 rounded-xl bg-accent/20 border border-accent/40 shrink-0">
-            <ServiceIcon name="FileText" className="size-6 text-accent" />
-          </span>
-          <div>
-            <h1 className="text-base font-bold leading-tight">استمارة: {serviceTitle}</h1>
-            <p className="text-xs opacity-80 mt-0.5">{textValues['city'] || city}</p>
-          </div>
+          <span className="flex items-center justify-center size-12 rounded-xl bg-accent/20 border border-accent/40 shrink-0"><ServiceIcon name="FileText" className="size-6 text-accent" /></span>
+          <div><h1 className="text-base font-bold leading-tight">استمارة: {serviceTitle}</h1><p className="text-xs opacity-80 mt-0.5">{textValues['city'] || city}</p></div>
         </CardContent>
       </Card>
 
       {/* Step indicator */}
       <div className="flex items-center justify-between bg-white rounded-xl p-3 border border-border">
         <span className="text-sm font-bold text-primary">الخطوة {step} من {TOTAL_STEPS}</span>
-        <div className="flex gap-1">
-          {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-            <div key={i} className={cn('h-2 rounded-full transition-all', i + 1 === step ? 'w-8 bg-accent' : i + 1 < step ? 'w-2 bg-green-500' : 'w-2 bg-border')} />
-          ))}
-        </div>
+        <div className="flex gap-1">{Array.from({ length: TOTAL_STEPS }).map((_, i) => (<div key={i} className={cn('h-2 rounded-full transition-all', i + 1 === step ? 'w-8 bg-accent' : i + 1 < step ? 'w-2 bg-green-500' : 'w-2 bg-border')} />))}</div>
         <span className="text-xs text-muted-foreground">{stepLabels[step - 1]}</span>
       </div>
 
-      {/* Step 1: Request type */}
-      {step === 1 && (
-        <Card className="rounded-2xl">
-          <CardContent className="p-4 space-y-3">
-            <h2 className="text-sm font-bold text-primary">نوع الطلب</h2>
-            <div className="grid grid-cols-2 gap-2">
-              {formDef.requestTypes.map((t) => (
-                <button key={t} type="button" onClick={() => setRequestType(t)} className={cn('p-3 rounded-xl border-2 text-sm font-bold transition', requestType === t ? 'border-accent bg-accent/10 text-primary' : 'border-border bg-white text-foreground hover:border-accent/60')}>
-                  {t}
-                </button>
-              ))}
-            </div>
-            {errors.requestType && <p className="text-xs text-destructive">{errors.requestType}</p>}
-          </CardContent>
-        </Card>
+      {/* Auto-fill button */}
+      {step === 2 && (
+        <Button variant="outline" size="sm" onClick={autoFill} className="w-full h-9 bg-white">
+          <CheckCircle2 className="size-4" /> التعبئة التلقائية من حسابي
+        </Button>
       )}
 
-      {/* Step 2: Text fields */}
+      {/* Step 1: Request type */}
+      {step === 1 && (
+        <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+          <h2 className="text-sm font-bold text-primary">نوع الطلب</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {formDef.requestTypes.map((t) => (
+              <button key={t} type="button" onClick={() => setRequestType(t)} className={cn('p-3 rounded-xl border-2 text-sm font-bold transition', requestType === t ? 'border-accent bg-accent/10 text-primary' : 'border-border bg-white text-foreground hover:border-accent/60')}>{t}</button>
+            ))}
+          </div>
+          {errors.requestType && <p className="text-xs text-destructive">{errors.requestType}</p>}
+        </CardContent></Card>
+      )}
+
+      {/* Step 2: Text fields — ALL EDITABLE */}
       {step === 2 && (
-        <Card className="rounded-2xl">
-          <CardContent className="p-4 space-y-3">
-            <h2 className="text-sm font-bold text-primary">البيانات الأساسية</h2>
-            {formDef.textFields.map((tf) => {
-              // Skip fields that shouldn't show for this request type
-              if (tf.showForTypes && !tf.showForTypes.includes(requestType)) return null
-              // For license type field, show as select
-              if (tf.key === 'licenseType') {
-                return (
-                  <div key={tf.key} className="space-y-1.5">
-                    <Label htmlFor={tf.key}>{tf.label} {tf.required && <span className="text-destructive">*</span>}</Label>
-                    <Select value={textValues[tf.key] || ''} onValueChange={(v) => setTextValues(val => ({ ...val, licenseType: v }))}>
-                      <SelectTrigger className="h-12 text-base"><SelectValue placeholder="اختر نوع الرخصة" /></SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(LICENSE_MIN_AGE).map(([type, minAge]) => (
-                          <SelectItem key={type} value={type}>{type} (من {minAge} سنة)</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {errors.licenseType && <p className="text-xs text-destructive">{errors.licenseType}</p>}
-                  </div>
-                )
-              }
-              if (tf.key === 'dob') {
-                return (
-                  <div key={tf.key} className="space-y-1.5">
-                    <Label htmlFor={tf.key}>{tf.label} {tf.required && <span className="text-destructive">*</span>}</Label>
-                    <Input id={tf.key} type="date" value={dob} onChange={(e) => { setDob(e.target.value); setTextValues(val => ({ ...val, dob: e.target.value })) }} className="h-12 text-base" />
-                    {errors.dob && <p className="text-xs text-destructive">{errors.dob}</p>}
-                    {age !== null && <p className="text-xs text-muted-foreground">العمر: {age} سنة</p>}
-                  </div>
-                )
-              }
+        <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+          <h2 className="text-sm font-bold text-primary">البيانات الأساسية</h2>
+          {formDef.textFields.map((tf) => {
+            if (tf.showForTypes && !tf.showForTypes.includes(requestType)) return null
+            // License type as select
+            if (tf.key === 'licenseType') {
               return (
                 <div key={tf.key} className="space-y-1.5">
                   <Label htmlFor={tf.key}>{tf.label} {tf.required && <span className="text-destructive">*</span>}</Label>
-                  <Input
-                    id={tf.key}
-                    value={textValues[tf.key] || ''}
-                    onChange={(e) => setTextValues(val => ({ ...val, [tf.key]: e.target.value }))}
-                    placeholder={tf.placeholder}
-                    readOnly={tf.readonly}
-                    inputMode={tf.inputMode}
-                    className={cn('h-12 text-base', tf.readonly && 'bg-secondary text-muted-foreground cursor-not-allowed')}
-                  />
-                  {errors[tf.key] && <p className="text-xs text-destructive">{errors[tf.key]}</p>}
+                  <Select value={textValues[tf.key] || ''} onValueChange={(v) => setTextValues(val => ({ ...val, licenseType: v }))}>
+                    <SelectTrigger className="h-12 text-base"><SelectValue placeholder="اختر نوع الرخصة" /></SelectTrigger>
+                    <SelectContent>{Object.entries(LICENSE_MIN_AGE).map(([type, minAge]) => (<SelectItem key={type} value={type}>{type} (من {minAge} سنة)</SelectItem>))}</SelectContent>
+                  </Select>
+                  {errors.licenseType && <p className="text-xs text-destructive">{errors.licenseType}</p>}
                 </div>
               )
-            })}
-            {/* hasPartner field for BUSINESS */}
-            {formDef.title === 'سجل تجاري' && (
-              <div className="space-y-1.5">
-                <Label>هل يوجد شريك؟ <span className="text-destructive">*</span></Label>
-                <Select value={textValues['hasPartner'] || ''} onValueChange={(v) => setTextValues(val => ({ ...val, hasPartner: v }))}>
-                  <SelectTrigger className="h-12 text-base"><SelectValue placeholder="اختر" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="لا">لا</SelectItem>
-                    <SelectItem value="نعم">نعم</SelectItem>
-                  </SelectContent>
-                </Select>
-                {errors.hasPartner && <p className="text-xs text-destructive">{errors.hasPartner}</p>}
+            }
+            // DOB as date input
+            if (tf.key === 'dob') {
+              return (
+                <div key={tf.key} className="space-y-1.5">
+                  <Label htmlFor={tf.key}>{tf.label} {tf.required && <span className="text-destructive">*</span>}</Label>
+                  <Input id={tf.key} type="date" value={dob} onChange={(e) => { setDob(e.target.value); setTextValues(val => ({ ...val, dob: e.target.value })) }} className="h-12 text-base" />
+                  {errors.dob && <p className="text-xs text-destructive">{errors.dob}</p>}
+                  {age !== null && <p className="text-xs text-muted-foreground">العمر: {age} سنة</p>}
+                </div>
+              )
+            }
+            // All other fields — FULLY EDITABLE, no readOnly
+            return (
+              <div key={tf.key} className="space-y-1.5">
+                <Label htmlFor={tf.key}>{tf.label} {tf.required && <span className="text-destructive">*</span>}</Label>
+                <Input
+                  id={tf.key}
+                  value={textValues[tf.key] || ''}
+                  onChange={(e) => setTextValues(val => ({ ...val, [tf.key]: e.target.value }))}
+                  placeholder={tf.placeholder || ''}
+                  inputMode={tf.inputMode}
+                  className="h-12 text-base bg-white"
+                />
+                {errors[tf.key] && <p className="text-xs text-destructive">{errors[tf.key]}</p>}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            )
+          })}
+          {/* hasPartner for BUSINESS */}
+          {formDef.title === 'سجل تجاري' && (
+            <div className="space-y-1.5">
+              <Label>هل يوجد شريك؟ <span className="text-destructive">*</span></Label>
+              <Select value={textValues['hasPartner'] || ''} onValueChange={(v) => setTextValues(val => ({ ...val, hasPartner: v }))}>
+                <SelectTrigger className="h-12 text-base"><SelectValue placeholder="اختر" /></SelectTrigger>
+                <SelectContent><SelectItem value="لا">لا</SelectItem><SelectItem value="نعم">نعم</SelectItem></SelectContent>
+              </Select>
+              {errors.hasPartner && <p className="text-xs text-destructive">{errors.hasPartner}</p>}
+            </div>
+          )}
+        </CardContent></Card>
       )}
 
       {/* Step 3: File uploads */}
       {step === 3 && (
-        <Card className="rounded-2xl">
-          <CardContent className="p-4 space-y-3">
-            <h2 className="text-sm font-bold text-primary">المستندات المطلوبة</h2>
-            {formDef.fileFields.length === 0 ? (
-              <p className="text-sm text-muted-foreground">لا توجد مستندات مطلوبة لهذه الخدمة.</p>
-            ) : (
-              <div className="space-y-3">
-                {formDef.fileFields.map((ff) => (
-                  <FileUploadField key={ff.key} field={ff} age={age} requestType={requestType} onChange={(f) => setFiles(prev => ({ ...prev, [ff.key]: f }))} />
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+          <h2 className="text-sm font-bold text-primary">المستندات المطلوبة</h2>
+          {formDef.fileFields.length === 0 ? (
+            <p className="text-sm text-muted-foreground">لا توجد مستندات مطلوبة لهذه الخدمة.</p>
+          ) : (
+            <div className="space-y-3">
+              {formDef.fileFields.map((ff) => (
+                <FileUploadField key={ff.key} field={ff} age={age} requestType={requestType} onChange={(f) => setFiles(prev => ({ ...prev, [ff.key]: f }))} initialFile={existingFiles[ff.key]} />
+              ))}
+            </div>
+          )}
+        </CardContent></Card>
       )}
 
       {/* Step 4: Review */}
       {step === 4 && (
-        <Card className="rounded-2xl">
-          <CardContent className="p-4 space-y-3">
-            <h2 className="text-sm font-bold text-primary">مراجعة قبل الإرسال</h2>
-            <div className="bg-secondary rounded-xl p-3 space-y-1">
-              <p className="text-sm"><span className="font-bold">نوع الطلب:</span> {requestType}</p>
-              {formDef.textFields.map((tf) => {
-                if (tf.showForTypes && !tf.showForTypes.includes(requestType)) return null
-                return (
-                  <p key={tf.key} className="text-sm">
-                    <span className="font-bold">{tf.label}:</span> {tf.key === 'dob' ? dob : textValues[tf.key] || '—'}
-                  </p>
-                )
-              })}
-              {formDef.fileFields.length > 0 && (
-                <div className="pt-2 border-t border-border">
-                  <p className="text-sm font-bold">المستندات:</p>
-                  {formDef.fileFields.map((ff) => {
-                    const shouldShow = (!ff.showForTypes || ff.showForTypes.includes(requestType)) && (!ff.showIfAgeLessThan || (age !== null && age < ff.showIfAgeLessThan))
-                    if (!shouldShow) return null
-                    return (
-                      <p key={ff.key} className="text-sm flex items-center gap-1">
-                        {files[ff.key] ? <CheckCircle2 className="size-3.5 text-green-600" /> : <X className="size-3.5 text-muted-foreground" />}
-                        {ff.label}
-                      </p>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        <Card className="rounded-2xl"><CardContent className="p-4 space-y-3">
+          <h2 className="text-sm font-bold text-primary">مراجعة قبل الإرسال</h2>
+          <div className="bg-secondary rounded-xl p-3 space-y-1">
+            <p className="text-sm"><span className="font-bold">نوع الطلب:</span> {requestType}</p>
+            {formDef.textFields.map((tf) => {
+              if (tf.showForTypes && !tf.showForTypes.includes(requestType)) return null
+              return (<p key={tf.key} className="text-sm"><span className="font-bold">{tf.label}:</span> {tf.key === 'dob' ? dob : textValues[tf.key] || '—'}</p>)
+            })}
+            {formDef.fileFields.length > 0 && (
+              <div className="pt-2 border-t border-border">
+                <p className="text-sm font-bold">المستندات:</p>
+                {formDef.fileFields.map((ff) => {
+                  const shouldShow = (!ff.showForTypes || ff.showForTypes.includes(requestType)) && (!ff.showIfAgeLessThan || (age !== null && age < ff.showIfAgeLessThan))
+                  if (!shouldShow) return null
+                  const hasFile = files[ff.key] || existingFiles[ff.key]
+                  return (<p key={ff.key} className="text-sm flex items-center gap-1">{hasFile ? <CheckCircle2 className="size-3.5 text-green-600" /> : <X className="size-3.5 text-muted-foreground" />}{ff.label}</p>)
+                })}
+              </div>
+            )}
+          </div>
+        </CardContent></Card>
       )}
 
       {/* Navigation buttons */}
       <div className="grid grid-cols-3 gap-2 sticky bottom-4 z-30 bg-secondary/80 backdrop-blur-sm rounded-xl p-3 border border-border shadow-lg">
-        <Button type="button" variant="outline" className="h-12 bg-white" onClick={prevStep} disabled={step === 1 || submitting || savingDraft}>
-          <ArrowRight className="size-4" /> السابق
-        </Button>
-        <Button type="button" variant="outline" className="h-12 bg-white" onClick={() => handleSubmit(true)} disabled={submitting || savingDraft}>
-          {savingDraft ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} مسودة
-        </Button>
+        <Button type="button" variant="outline" className="h-12 bg-white" onClick={prevStep} disabled={step === 1 || submitting || savingDraft}><ArrowRight className="size-4" /> السابق</Button>
+        <Button type="button" variant="outline" className="h-12 bg-white" onClick={() => handleSubmit(true)} disabled={submitting || savingDraft}>{savingDraft ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} مسودة</Button>
         {step < TOTAL_STEPS ? (
-          <Button type="button" className="h-12" onClick={nextStep} disabled={submitting || savingDraft}>
-            التالي <ArrowLeft className="size-4" />
-          </Button>
+          <Button type="button" className="h-12" onClick={nextStep} disabled={submitting || savingDraft}>التالي <ArrowLeft className="size-4" /></Button>
         ) : (
-          <Button type="button" className="h-12" onClick={() => handleSubmit(false)} disabled={submitting || savingDraft}>
-            {submitting ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-4" />} إرسال
-          </Button>
+          <Button type="button" className="h-12" onClick={() => handleSubmit(false)} disabled={submitting || savingDraft}>{submitting ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-4" />} إرسال</Button>
         )}
       </div>
     </div>

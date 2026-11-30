@@ -3,7 +3,6 @@
 import { useAppStore, type CitizenView } from '@/store/use-app-store'
 import { cn } from '@/lib/utils'
 import { Home, FileText, Wallet, User } from 'lucide-react'
-import { Star } from 'lucide-react'
 
 type NavItem = {
   view: CitizenView
@@ -83,7 +82,7 @@ export function BottomNav() {
               ? 'bg-primary ring-accent scale-105'
               : 'bg-primary ring-accent/30'
           )}>
-            <Star className="size-6 text-accent" fill="currentColor" />
+            <span className="text-2xl font-extrabold text-accent leading-none">ح</span>
           </div>
           <span className={cn(
             'text-[9px] sm:text-[10px] font-semibold leading-none mt-1 whitespace-nowrap',
