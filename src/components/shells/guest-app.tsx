@@ -28,6 +28,15 @@ export function GuestApp() {
     return () => clearTimeout(t)
   }, [splashDone])
 
+  // Log guest visit (for admin visitor stats)
+  useEffect(() => {
+    fetch('/api/guest/visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page: '/', city: 'المكلا' }),
+    }).catch(() => { /* ignore */ })
+  }, [])
+
   if (!splashDone) {
     return <SplashScreen />
   }

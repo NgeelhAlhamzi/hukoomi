@@ -6,56 +6,81 @@ import { canonicalRole } from '@/lib/role-routing'
 
 export const runtime = 'nodejs'
 
-// ============================================================
-// Guest visitors stats
-// ------------------------------------------------------------
-// The Supabase schema for this project does not include a
-// `guest_visitors` table. To keep the frontend working, we
-// return an empty (zeroed) response for GET and accept POST
-// silently, logging the visit attempt to `audit_logs`.
-// ============================================================
-
 // GET guest visit stats (general admin only)
+// Counts actual guest visits from audit_logs where action='guest_visit'
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || (canonicalRole(me.role) !== 'admin_general' && me.role !== 'super_admin')) {
+      return jsonError('غير مصرح', 401)
+    }
+
+    // Total guest visits
+    const { count: totalVisits } = await supabase
+      .from('audit_logs')
+      .select('id', { count: 'exact', head: true })
+      .eq('action', 'guest_visit')
+
+    // Today's guest visits
+    const todayStart = new Date()
+    todayStart.setHours(0, 0, 0, 0)
+    const { count: todayVisits } = await supabase
+      .from('audit_logs')
+      .select('id', { count: 'exact', head: true })
+      .eq('action', 'guest_visit')
+      .gte('created_at', todayStart.toISOString())
+
+    // Top page (from details JSON)
+    const { data: recentVisits } = await supabase
+      .from('audit_logs')
+      .select('details')
+      .eq('action', 'guest_visit')
+      .gte('created_at', todayStart.toISOString())
+      .limit(100)
+
+    let topPage = '—'
+    if (recentVisits && recentVisits.length > 0) {
+      const pageCounts: Record<string, number> = {}
+      for (const v of recentVisits) {
+        try {
+          const d = JSON.parse((v as { details: string }).details || '{}')
+          const page = (d as { page?: string }).page || '/'
+          pageCounts[page] = (pageCounts[page] || 0) + 1
+        } catch { /* ignore */ }
+      }
+      const sorted = Object.entries(pageCounts).sort((a, b) => b[1] - a[1])
+      if (sorted.length > 0) topPage = sorted[0][0]
+    }
+
+    // Recent visits list (last 10)
+    const { data: recentList } = await supabase
+      .from('audit_logs')
+      .select('id, details, created_at')
+      .eq('action', 'guest_visit')
+      .order('created_at', { ascending: false })
+      .limit(10)
+
+    const visits = (recentList || []).map((v: { id: string; details: string | null; created_at: string }) => {
+      let city: string | null = null
+      let page = '/'
+      try {
+        const d = JSON.parse(v.details || '{}')
+        city = (d as { city?: string }).city || null
+        page = (d as { page?: string }).page || '/'
+      } catch { /* ignore */ }
+      return {
+        id: v.id,
+        city,
+        page,
+        createdAt: v.created_at,
+      }
+    })
 
     return json({
-      totalVisits: 0,
-      todayVisits: 0,
-      topPage: '—',
-      visits: [],
+      totalVisits: totalVisits || 0,
+      todayVisits: todayVisits || 0,
+      topPage,
+      visits,
     })
-  })
-}
-
-// POST guest visit log — accepted silently and logged to audit_logs.
-export async function POST(req: NextRequest) {
-  return handleApiError(async () => {
-    const me = await getCurrentUser()
-    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
-
-    let body: unknown = {}
-    try {
-      body = await req.json()
-    } catch {
-      body = {}
-    }
-
-    try {
-      await supabase.from('audit_logs').insert({
-        user_id: me.id,
-        action: 'guest_visit_logged',
-        details:
-          typeof body === 'string'
-            ? body.slice(0, 500)
-            : JSON.stringify(body).slice(0, 500),
-      })
-    } catch {
-      /* ignore audit log failures */
-    }
-
-    return json({ ok: true })
   })
 }

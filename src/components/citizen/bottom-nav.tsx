@@ -86,7 +86,7 @@ export function BottomNav() {
             <Star className="size-6 text-accent" fill="currentColor" />
           </div>
           <span className={cn(
-            'text-[10px] font-semibold leading-none mt-1',
+            'text-[9px] sm:text-[10px] font-semibold leading-none mt-1 whitespace-nowrap',
             citizenView === 'assistant' ? 'text-primary' : 'text-[#999999]'
           )}>
             حكومي

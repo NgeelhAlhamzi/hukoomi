@@ -169,7 +169,7 @@ export function CitizenNotifications() {
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-bold text-primary leading-tight">{n.title}</p>
                         {!n.read && (
-                          <span className="size-2 rounded-full bg-accent shrink-0 mt-1.5" aria-label="غير مقروء" />
+                          <span className="size-2.5 rounded-full bg-blue-500 shrink-0 mt-1.5" aria-label="جديد" />
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground leading-relaxed">{n.body}</p>

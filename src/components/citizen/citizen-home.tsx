@@ -316,47 +316,7 @@ export function CitizenHome() {
         </Card>
       </section>
 
-      {/* Office info section */}
-      <section className="space-y-3">
-        <h2 className="text-base font-bold text-primary">مكاتب {city}</h2>
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[0, 1].map((i) => (
-              <Skeleton key={i} className="h-28 rounded-xl" />
-            ))}
-          </div>
-        ) : cityOffices.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-4">لا توجد مكاتب معروضة في {city}.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {cityOffices.map((o) => (
-              <Card key={o.id} className="bg-white">
-                <CardContent className="p-4 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-bold text-sm text-primary leading-snug">{o.name}</p>
-                    {o.confirmed ? (
-                      <Badge className="bg-green-100 text-green-800 border-green-300 hover:bg-green-100 shrink-0">
-                        <BadgeCheck className="size-3" /> مؤكد
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary" className="shrink-0">قيد التأكيد</Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <MapPin className="size-3.5" /> {o.address}
-                  </p>
-                  {o.notes && (
-                    <p className="text-xs text-muted-foreground leading-relaxed">{o.notes}</p>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {/* Office info boxes (Section 4 requirement) */}
-        {cityOffices.length > 0 && <OfficeInfoBoxes />}
-      </section>
+      {/* Office info section — removed. Only "أقرب مكتب لي" button in quick services. */}
 
       {/* Voting section (Section 13) */}
       <VotingSection />
