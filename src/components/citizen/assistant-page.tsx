@@ -187,7 +187,7 @@ export function AssistantPage() {
     await new Promise((r) => setTimeout(r, 1000))
 
     try {
-      const res = await fetch('/api/assistant/chat', {
+      const res = await fetch('/api/hukoomi/chat', {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({

@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
-import { handleHukoomiMessage } from '@/lib/hukoomi-rules'
+import { handleHukoomiMessage } from '@/lib/hukoomi-agent'
 import { auditLog } from '@/lib/app-actions'
 
 export const runtime = 'nodejs'
