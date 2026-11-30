@@ -171,15 +171,14 @@ export function PassportForm() {
             const reqsRes = await fetch('/api/citizen/requests?status=drafts', { credentials: 'same-origin' })
             if (reqsRes.ok) {
               const reqsData = await reqsRes.json()
-              const draft = (reqsData.requests || []).find((r: { serviceName: string; status: string; id: string; notes: string }) =>
+              const draft = (reqsData.requests || []).find((r: { serviceName: string; status: string; id: string; formData: Record<string, string> }) =>
                 r.status === 'draft' && (r.serviceName || '').includes('جواز')
               )
               if (draft) {
                 setExistingDraftId(draft.id)
-                // Restore saved data
+                // Restore saved data from form_data (returned as formData by the API)
                 try {
-                  const saved = JSON.parse(draft.notes || '{}')
-                  const savedForm = saved.formData || {}
+                  const savedForm = draft.formData || {}
                   setValues(savedForm)
                   // Fetch saved documents
                   try {

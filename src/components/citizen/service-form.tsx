@@ -219,17 +219,16 @@ export function ServiceForm() {
               const reqsRes = await fetch('/api/citizen/requests?status=drafts', { credentials: 'same-origin' })
               if (reqsRes.ok) {
                 const reqsData = await reqsRes.json()
-                const draft = (reqsData.requests || []).find((r: { serviceName: string; status: string; id: string; notes: string }) =>
+                const draft = (reqsData.requests || []).find((r: { serviceName: string; status: string; id: string; formData: Record<string, string> }) =>
                   r.status === 'draft' && (r.serviceName || '').includes(svc.name || svc.title || '')
                 )
                 if (draft) {
                   setExistingDraftId(draft.id)
-                  // Parse saved data from notes
+                  // Restore saved data from form_data (returned as formData by the API)
                   try {
-                    const savedData = JSON.parse(draft.notes || '{}')
-                    const savedForm = savedData.formData || {}
-                    const savedRequestType = savedData.requestType || def.requestTypes[0] || ''
-                    const savedDob = savedData.dob || savedForm.dob || ''
+                    const savedForm = draft.formData || {}
+                    const savedRequestType = (savedForm.requestType as string) || def.requestTypes[0] || ''
+                    const savedDob = (savedForm.dob as string) || ''
 
                     // Restore text values
                     const restored: Record<string, string> = {}

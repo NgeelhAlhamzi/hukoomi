@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
 
     let query = supabase
       .from('applications')
-      .select('id, tracking_number, user_id, service_id, service_title, applicant_name, phone, status, notes, created_at, updated_at')
+      .select('id, tracking_number, user_id, service_id, service_title, applicant_name, phone, status, notes, form_data, created_at, updated_at')
       .eq('user_id', me.id)
       .order('created_at', { ascending: false })
     if (status && status !== 'all') {
@@ -86,13 +86,33 @@ export async function GET(req: NextRequest) {
     return json({
       requests: rows.map((r: {
         id: string; tracking_number: string; service_id: string; service_title: string | null
-        status: string; notes: string | null; created_at: string; updated_at: string | null
+        status: string; notes: string | null; form_data: Record<string, unknown> | null; created_at: string; updated_at: string | null
       }) => {
-        let notes: { city?: string; requestType?: string; rejectReason?: string; paymentMethod?: string } = {}
-        try {
-          notes = (typeof r.notes === 'string' ? JSON.parse(r.notes) : r.notes) || {}
-        } catch { /* ignore */ }
-        // Infer serviceCode from service_title
+        // Read form data from form_data column (jsonb), fall back to notes for old rows
+        let formData: Record<string, unknown> = {}
+        if (r.form_data && typeof r.form_data === 'object') {
+          formData = r.form_data as Record<string, unknown>
+        } else {
+          try {
+            const parsed = typeof r.notes === 'string' ? JSON.parse(r.notes) : r.notes
+            if (parsed && typeof parsed === 'object') {
+              formData = (parsed as Record<string, unknown>).formData || parsed
+            }
+          } catch { /* ignore */ }
+        }
+        // Extract requestType from notes or formData
+        let requestType = ''
+        const notesStr = r.notes || ''
+        const typeMatch = notesStr.match(/نوع الطلب:\s*(.+)/)
+        if (typeMatch) requestType = typeMatch[1].trim()
+        if (!requestType) requestType = (formData.requestType as string) || ''
+        // Try old notes format
+        if (!requestType) {
+          try {
+            const parsed = JSON.parse(notesStr)
+            requestType = parsed?.requestType || ''
+          } catch { /* ignore */ }
+        }
         const title = r.service_title || ''
         const serviceCode = title.includes('جواز') ? 'PASSPORT'
           : title.includes('بطاقة') ? 'ID-CARD'
@@ -106,17 +126,17 @@ export async function GET(req: NextRequest) {
           trackingNumber: r.tracking_number,
           serviceCode,
           serviceName: r.service_title || 'خدمة',
-          city: notes.city || 'المكلا',
+          city: (formData.residenceGov as string) || (formData.city as string) || 'المكلا',
           status: r.status,
           progress: statusPercent(r.status),
           label: statusLabel(r.status),
-          rejectReason: notes.rejectReason || null,
+          rejectReason: (formData.rejectReason as string) || null,
           currentStep: statusLabel(r.status),
-          paymentMethod: notes.paymentMethod || null,
+          paymentMethod: (formData.paymentMethod as string) || null,
           paymentConfirmed: false,
           isDraft: r.status === 'draft',
-          requestType: notes.requestType || '',
-          formData: {},
+          requestType,
+          formData,
           createdAt: new Date(r.created_at).toISOString(),
           updatedAt: new Date(r.updated_at || r.created_at).toISOString(),
           steps: computeSteps(r.status),
@@ -226,21 +246,19 @@ export async function POST(req: NextRequest) {
         .eq('status', 'draft')
         .limit(1)
       if (existingDraft && existingDraft.length > 0) {
-        // Update the existing draft
-        const notes = JSON.stringify({
-          city: city || 'المكلا',
-          requestType: requestType || 'جديد',
-          formData,
-        })
+        // Update the existing draft — save form data in form_data (jsonb), not notes
         const { error: updateErr } = await supabase
           .from('applications')
           .update({
-            notes,
-            request_type: requestType || 'جديد',
+            form_data: formData,
+            notes: `نوع الطلب: ${requestType || 'جديد'}`,
+            applicant_name: (formData as Record<string, string>).fullNameAr || me.name,
+            phone: (formData as Record<string, string>).phone || me.phone,
             updated_at: new Date().toISOString(),
           })
           .eq('id', existingDraft[0].id)
         if (updateErr) {
+          console.error('Draft update error:', updateErr.message)
           return jsonError('فشل تحديث المسودة', 500)
         }
         // Save any new files
@@ -255,9 +273,11 @@ export async function POST(req: NextRequest) {
             const uploadsDir = path.join(process.cwd(), 'public', 'uploads')
             await mkdir(uploadsDir, { recursive: true })
             await writeFile(path.join(uploadsDir, fileName), buffer)
+            // Delete any existing doc with the same field key, then insert the new one
+            await supabase.from('application_documents').delete().eq('application_id', existingDraft[0].id).like('file_name', `%${key}%`)
             await supabase.from('application_documents').insert({
               application_id: existingDraft[0].id,
-              file_name: file.name,
+              file_name: `${key}_${file.name}`,
               file_url: `/uploads/${fileName}`,
             })
           } catch { /* ignore file errors */ }
@@ -280,11 +300,6 @@ export async function POST(req: NextRequest) {
     }
 
     const newStatus = draft ? 'draft' : 'pending_review'
-    const notes = JSON.stringify({
-      city: city || 'المكلا',
-      requestType: requestType || 'جديد',
-      formData,
-    })
 
     const { data: newApp, error: insertError } = await supabase
       .from('applications')
@@ -293,10 +308,11 @@ export async function POST(req: NextRequest) {
         user_id: me.id,
         service_id: serviceRow.id,
         service_title: serviceRow.title,
-        applicant_name: me.name,
-        phone: me.phone,
+        applicant_name: (formData as Record<string, string>).fullNameAr || me.name,
+        phone: (formData as Record<string, string>).phone || me.phone,
         status: newStatus,
-        notes,
+        notes: `نوع الطلب: ${requestType || 'جديد'}`,
+        form_data: formData,
       })
       .select('id, tracking_number')
       .single()
@@ -319,8 +335,8 @@ export async function POST(req: NextRequest) {
     }
     // Drafts: no notification, no history, no tracking number
 
-    // Save uploaded files to public/uploads (temporary — bucket 'documents' not available)
-    // and record them in application_documents.
+    // Save uploaded files to public/uploads and record in application_documents.
+    // file_name = fieldKey_originalName (e.g. "personalPhoto_photo.jpg")
     for (const { key, file } of files) {
       try {
         const arrayBuffer = await file.arrayBuffer()
@@ -335,12 +351,11 @@ export async function POST(req: NextRequest) {
         const filePath = `/uploads/${fileName}`
         await supabase.from('application_documents').insert({
           application_id: newApp.id,
-          file_name: file.name,
+          file_name: `${key}_${file.name}`,
           file_url: filePath,
         })
       } catch (e) {
         console.error('File save error:', e)
-        // Non-fatal — request still created
       }
     }
 
