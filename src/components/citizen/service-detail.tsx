@@ -93,7 +93,12 @@ export function ServiceDetail() {
       requireAuth('سجل دخول عشان تقدم طلبك')
       return
     }
-    setCitizenView('service-form')
+    // Use dedicated passport form for passport service
+    if (service.code === 'PASSPORT' || (service.name || '').includes('جواز')) {
+      setCitizenView('passport-form')
+    } else {
+      setCitizenView('service-form')
+    }
   }
 
   function copyAddress() {
