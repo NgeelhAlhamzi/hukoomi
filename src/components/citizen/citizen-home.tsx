@@ -142,9 +142,9 @@ export function CitizenHome() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {featured.map((s) => (
+            {featured.map((s, i) => (
               <button
-                key={s.code}
+                key={s.code + '-' + i}
                 type="button"
                 onClick={() => selectService(s.code)}
                 className="text-right"
@@ -291,9 +291,9 @@ export function CitizenHome() {
               </div>
             ) : (
               <div className="space-y-2">
-                {filtered.map((s) => (
+                {filtered.map((s, i) => (
                   <button
-                    key={s.code}
+                    key={s.code + '-' + i}
                     type="button"
                     onClick={() => selectService(s.code)}
                     className="w-full flex items-center gap-3 bg-primary/5 hover:bg-primary/10 rounded-xl p-3 transition-colors text-right"
