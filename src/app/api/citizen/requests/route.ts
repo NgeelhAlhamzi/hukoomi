@@ -350,7 +350,7 @@ export async function POST(req: NextRequest) {
           note: 'تم إنشاء الطلب',
         })
       } catch { /* ignore */ }
-      await notifyUser(me.id, 'تم استلام طلبك', `طلب ${serviceRow.title} برقم ${tracking} قيد المراجعة.`)
+      await notifyUser(me.id, 'تم استلام طلبك', `طلب ${serviceRow.title} برقم ${newApp.tracking_number} قيد المراجعة.`)
     }
     // Drafts: no notification, no history, no tracking number
 

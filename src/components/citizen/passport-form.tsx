@@ -348,7 +348,7 @@ export function PassportForm() {
         body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل')
+      if (!res.ok) throw new Error(data.error || 'فشل الإرسال')
 
       if (draft) {
         toast({ title: 'تم حفظ المسودة' })
@@ -365,7 +365,7 @@ export function PassportForm() {
           }
         }
       } else {
-        // Upload files for new request
+        // Upload files for the submitted request
         if (data.id) {
           for (const d of DOC_FIELDS) {
             const file = docFiles[d.key]
@@ -374,6 +374,7 @@ export function PassportForm() {
             }
           }
         }
+        // Delete old draft if any
         if (existingDraftId) {
           try {
             await fetch('/api/citizen/requests', {
@@ -382,7 +383,9 @@ export function PassportForm() {
             })
           } catch { /* ignore */ }
         }
-        setSubmitted({ trackingNumber: data.trackingNumber, id: data.id })
+        // Take tracking number from the response — the DB trigger generated it
+        const trackingNumber = data.trackingNumber || data.tracking_number || ''
+        setSubmitted({ trackingNumber, id: data.id })
       }
     } catch (e) {
       toast({ title: 'خطأ', description: (e as Error).message, variant: 'destructive' })
@@ -598,7 +601,7 @@ export function PassportForm() {
         {currentStepIndex < actualSteps.length - 1 ? (
           <Button type="button" className="h-12" onClick={nextStep} disabled={submitting || savingDraft}>التالي <ArrowLeft className="size-4" /></Button>
         ) : (
-          <Button type="button" className="h-12" onClick={() => handleSubmit(false)} disabled={submitting || savingDraft}>{submitting ? <Loader2 className="size-5 animate-spin" /> : 'جاري الإرسال...'}</Button>
+          <Button type="button" className="h-12" onClick={() => handleSubmit(false)} disabled={submitting || savingDraft}>{submitting ? <Loader2 className="size-5 animate-spin" /> : 'إرسال الطلب'}</Button>
         )}
       </div>
     </div>
