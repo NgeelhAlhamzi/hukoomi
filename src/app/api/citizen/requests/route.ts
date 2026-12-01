@@ -337,9 +337,21 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (insertError || !newApp) {
-      console.error('citizen/requests POST insert error:', insertError?.message)
+      console.error('citizen/requests POST insert error:', insertError?.message, {
+        serviceCode, serviceId: serviceRow.id, serviceTitle: serviceRow.title, userId: me.id, draft,
+      })
       return jsonError('فشل حفظ الطلب', 500)
     }
+
+    console.log('citizen/requests POST: saved application', {
+      id: newApp.id,
+      trackingNumber: newApp.tracking_number,
+      serviceId: serviceRow.id,
+      serviceTitle: serviceRow.title,
+      status: newStatus,
+      hasFormData: Object.keys(formData).length > 0,
+      applicantName: (formData as Record<string, string>).fullNameAr || me.name,
+    })
 
     // Insert status history + notification (for non-draft only)
     if (!draft) {

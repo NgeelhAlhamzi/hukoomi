@@ -48,8 +48,10 @@ export async function POST(req: NextRequest) {
     })
 
     if (docError) {
-      console.error('application_documents insert error:', docError.message)
+      console.error('application_documents insert error:', docError.message, { appId, fieldKey, fileUrl })
       // Still return the URL — the file is saved
+    } else {
+      console.log('upload: saved document', { appId, fieldKey, fileUrl, fileName: `${fieldKey}_${file.name}` })
     }
 
     return NextResponse.json({ ok: true, url: fileUrl })

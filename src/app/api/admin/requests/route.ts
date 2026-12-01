@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
 
     let query = supabase
       .from('applications')
-      .select('id, tracking_number, user_id, service_id, service_title, applicant_name, phone, status, notes, created_at, updated_at')
+      .select('id, tracking_number, user_id, service_id, service_title, applicant_name, phone, status, notes, form_data, created_at, updated_at')
       .neq('status', 'draft') // Drafts don't appear in admin's list
       .order('created_at', { ascending: false })
 
@@ -63,12 +63,12 @@ export async function GET(req: NextRequest) {
     const allowed = allowedServiceTitles(me.role)
     let rows = (data || []).filter((r: { service_title: string | null }) => matchesServiceTitle(r.service_title, allowed))
 
-    // City filter (from notes JSON)
+    // City filter (from form_data jsonb)
     if (city && city !== 'all') {
-      rows = rows.filter((r: { notes: unknown }) => {
+      rows = rows.filter((r: { form_data: unknown }) => {
         try {
-          const n = typeof r.notes === 'string' ? JSON.parse(r.notes) : r.notes
-          return (n as { city?: string })?.city === city
+          const fd = typeof r.form_data === 'object' && r.form_data ? r.form_data as Record<string, unknown> : {}
+          return (fd.addressGov as string) === city || (fd.city as string) === city
         } catch {
           return false
         }
@@ -79,30 +79,36 @@ export async function GET(req: NextRequest) {
       requests: rows.map((r: {
         id: string; tracking_number: string; user_id: string; service_id: string
         service_title: string | null; applicant_name: string | null; phone: string | null
-        status: string; notes: unknown; created_at: string; updated_at: string | null
+        status: string; notes: string | null; form_data: Record<string, unknown> | null
+        created_at: string; updated_at: string | null
       }) => {
-        let notes: { city?: string; requestType?: string; rejectReason?: string; paymentMethod?: string } = {}
-        try {
-          notes = (typeof r.notes === 'string' ? JSON.parse(r.notes) : r.notes) || {}
-        } catch { /* ignore */ }
+        // Read structured data from form_data (jsonb), fall back to notes string
+        const fd = (r.form_data && typeof r.form_data === 'object') ? r.form_data as Record<string, unknown> : {}
+        // Extract requestType from notes string "نوع الطلب: xxx" or from form_data
+        let requestType = (fd.requestType as string) || ''
+        if (!requestType) {
+          const notesStr = r.notes || ''
+          const typeMatch = notesStr.match(/نوع الطلب:\s*(.+)/)
+          if (typeMatch) requestType = typeMatch[1].trim()
+        }
         return {
           id: r.id,
           trackingNumber: r.tracking_number,
           serviceCode: '',
           serviceName: r.service_title || 'خدمة',
-          city: notes.city || 'المكلا',
+          city: (fd.addressGov as string) || (fd.city as string) || 'المكلا',
           status: r.status,
           progress: statusPercent(r.status),
           label: statusLabel(r.status),
-          rejectReason: notes.rejectReason || null,
+          rejectReason: (fd.rejectReason as string) || null,
           currentStep: statusLabel(r.status),
-          paymentMethod: notes.paymentMethod || null,
+          paymentMethod: (fd.paymentMethod as string) || null,
           paymentReceiptUrl: null,
           paymentConfirmed: false,
           citizenName: r.applicant_name || 'مواطن',
           citizenPhone: r.phone || '',
           citizenIdNumber: null,
-          requestType: notes.requestType || '',
+          requestType,
           createdAt: new Date(r.created_at).toISOString(),
           updatedAt: new Date(r.updated_at || r.created_at).toISOString(),
         }
