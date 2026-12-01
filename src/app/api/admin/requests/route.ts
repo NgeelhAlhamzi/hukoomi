@@ -11,8 +11,8 @@ export const runtime = 'nodejs'
 // Map admin role -> service titles that admin can see (per spec)
 function allowedServiceTitles(role: string): string[] | null {
   const r = canonicalRole(role)
-  // super_admin sees everything (including سداد الضرائب)
-  if (r === 'admin_general' || role === 'super_admin') return null // null = all
+  // super_admin / admin / admin_general sees everything (including سداد الضرائب)
+  if (r === 'admin_general' || r === 'admin' || role === 'super_admin' || role === 'admin') return null // null = all
   if (r === 'admin_passport') return ['جواز سفر', 'جواز']
   if (r === 'admin_idcard') return ['بطاقة شخصية', 'بطاقة']
   if (r === 'admin_traffic') return ['رخصة قيادة', 'رخصة', 'مخالفات مرور', 'مخالفات']
@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
         return {
           id: r.id,
           trackingNumber: r.tracking_number,
+          serviceId: r.service_id,
           serviceCode: '',
           serviceName: r.service_title || 'خدمة',
           city: (fd.addressGov as string) || (fd.city as string) || 'المكلا',

@@ -30,6 +30,7 @@ const IDCARD_SERVICE_ID = '0cd6891b-e147-4c11-aa15-700152d1da40'
 type RequestRow = {
   id: string
   trackingNumber: string
+  serviceId: string
   serviceName: string
   status: string
   progress: number
@@ -123,10 +124,9 @@ export function IdCardDashboardTable({ refreshKey = 0, onMutated }: Props) {
       const res = await fetch(`/api/admin/requests?${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'فشل تحميل الطلبات')
-      // Filter to ID card service only (the API already filters by admin role,
-      // but we want to be sure only ID card requests show here)
+      // Filter to ID card service only — by exact service_id, not by title string
       const idcardReqs = (data.requests || []).filter((r: RequestRow) =>
-        r.serviceName && r.serviceName.includes('بطاقة')
+        r.serviceId === IDCARD_SERVICE_ID
       )
       setRequests(idcardReqs)
     } catch (err) {
