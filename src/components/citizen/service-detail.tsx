@@ -93,9 +93,11 @@ export function ServiceDetail() {
       requireAuth('سجل دخول عشان تقدم طلبك')
       return
     }
-    // Use dedicated passport form for passport service
+    // Use dedicated forms for passport and ID card services
     if (service.code === 'PASSPORT' || (service.name || '').includes('جواز')) {
       setCitizenView('passport-form')
+    } else if (service.code === 'ID-CARD' || (service.name || '').includes('بطاقة')) {
+      setCitizenView('idcard-form')
     } else {
       setCitizenView('service-form')
     }
