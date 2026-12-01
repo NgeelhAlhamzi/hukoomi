@@ -6,7 +6,7 @@ import path from 'path'
 
 export const runtime = 'nodejs'
 
-// POST /api/upload — upload a file to storage bucket 'documents' or local fallback
+// POST /api/upload — save file to local storage, insert into application_documents, return URL
 export async function POST(req: NextRequest) {
   try {
     const me = await getCurrentUser()
@@ -31,26 +31,28 @@ export async function POST(req: NextRequest) {
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const fileName = `${appId}/${fieldKey}_${Date.now()}_${safeName}`
+    const fileName = `${appId}_${fieldKey}_${Date.now()}_${safeName}`
 
-    // Try Supabase Storage bucket 'documents'
-    const { data: storageData, error: storageError } = await supabase.storage
-      .from('documents')
-      .upload(fileName, buffer, { contentType: file.type || 'image/jpeg', upsert: true })
-
-    if (!storageError && storageData) {
-      // Get public URL
-      const { data: urlData } = supabase.storage.from('documents').getPublicUrl(fileName)
-      return NextResponse.json({ ok: true, url: urlData.publicUrl, path: fileName })
-    }
-
-    // Fallback: save to local public/uploads
-    const localPath = `uploads/${appId}/${fieldKey}_${Date.now()}_${safeName}`
-    const uploadsDir = path.join(process.cwd(), 'public', 'uploads', appId)
+    // Save to local public/uploads (permanent storage)
+    const localPath = `uploads/${fileName}`
+    const uploadsDir = path.join(process.cwd(), 'public', 'uploads')
     await mkdir(uploadsDir, { recursive: true })
     await writeFile(path.join(process.cwd(), 'public', localPath), buffer)
+    const fileUrl = `/uploads/${fileName}`
 
-    return NextResponse.json({ ok: true, url: `/${localPath}`, path: localPath })
+    // Insert into application_documents
+    const { error: docError } = await supabase.from('application_documents').insert({
+      application_id: appId,
+      file_name: `${fieldKey}_${file.name}`,
+      file_url: fileUrl,
+    })
+
+    if (docError) {
+      console.error('application_documents insert error:', docError.message)
+      // Still return the URL — the file is saved
+    }
+
+    return NextResponse.json({ ok: true, url: fileUrl })
   } catch (e) {
     console.error('Upload error:', e)
     return NextResponse.json({ error: 'فشل رفع الملف' }, { status: 500 })

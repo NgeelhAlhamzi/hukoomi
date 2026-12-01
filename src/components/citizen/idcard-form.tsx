@@ -44,8 +44,26 @@ async function uploadFile(blob: Blob, fieldKey: string, appId: string): Promise<
   try {
     const fd = new FormData(); fd.append('file', blob, `${fieldKey}.jpg`); fd.append('fieldKey', fieldKey); fd.append('appId', appId)
     const res = await fetch('/api/upload', { method: 'POST', body: fd, credentials: 'same-origin' })
-    const data = await res.json(); return data.ok ? data.url : null
+    const data = await res.json()
+    return data.ok ? data.url : null
   } catch { return null }
+}
+
+// Fetch documents from application_documents for a given application
+async function fetchDocuments(appId: string): Promise<Record<string, string | null>> {
+  try {
+    const res = await fetch(`/api/citizen/requests/${appId}/documents`, { credentials: 'same-origin' })
+    if (!res.ok) return {}
+    const data = await res.json()
+    const docs: Record<string, string | null> = {}
+    for (const doc of (data.documents || [])) {
+      // file_name format: "fieldKey_originalName"
+      const fileName = doc.fileName || ''
+      const fieldKey = fileName.split('_')[0]
+      if (fieldKey) docs[fieldKey] = doc.fileUrl
+    }
+    return docs
+  } catch { return {} }
 }
 
 function DocUpload({ doc, onChange, initialUrl }: { doc: DocDef; onChange: (url: string | null) => void; initialUrl?: string | null }) {
@@ -139,9 +157,10 @@ export function IdCardForm() {
               const draft = (d.requests || []).find((x: { status: string; serviceName: string; formData: Record<string, string> }) => x.status === 'draft' && (x.serviceName || '').includes('بطاقة'))
               if (draft) {
                 setDraftId(draft.id); setValues(draft.formData || {})
-                const docs = (draft.formData?.documents || {}) as Record<string, string>
-                const urls: Record<string, string | null> = {}; for (const k of Object.keys(docs)) urls[k] = docs[k]
-                setDocUrls(urls); setShowDraftPrompt(true)
+                // Fetch saved documents from application_documents (not from form_data)
+                const savedDocs = await fetchDocuments(draft.id)
+                setDocUrls(savedDocs)
+                setShowDraftPrompt(true)
               }
             }
           } catch {}
@@ -175,17 +194,45 @@ export function IdCardForm() {
     if (!draft) { for (const s of stepList.slice(0, -1)) { setStep(s); if (!validateCurrentStep()) { toast({ title: 'أكمل الحقول المطلوبة', variant: 'destructive' }); return } } setStep(stepList[stepList.length - 1]) }
     if (draft) setSavingDraft(true); else setSubmitting(true)
     try {
-      const formData: Record<string, unknown> = { ...values, requestType, documents: docUrls }
+      const formData: Record<string, unknown> = { ...values, requestType }
       const body: Record<string, unknown> = { serviceCode: 'ID-CARD', city: values['addressGov'] || city, requestType, draft, formData }
       if (draftId) body.draftId = draftId
+
+      // Step 1: Save/update the application record first
       const res = await fetch('/api/citizen/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'فشل')
-      const appId = data.id
-      if (appId) for (const d of getDocsForType(requestType)) { const blob = docBlobs[d.key]; if (blob) { const url = await uploadFile(blob, d.key, appId); if (url) { setDocUrls(prev => ({ ...prev, [d.key]: url })); setDocBlobs(prev => ({ ...prev, [d.key]: null })) } } }
-      if (draft) { toast({ title: 'تم حفظ المسودة' }); setDraftId(appId) }
-      else {
-        if (draftId) { try { await fetch('/api/citizen/requests', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ requestId: draftId, action: 'delete_draft' }) }) } catch {} }
+      const appId = data.id || draftId
+      if (!appId) throw new Error('لم يتم حفظ الطلب')
+
+      // Step 2: Upload any pending blob files to /api/upload (saves to disk + inserts into application_documents)
+      for (const d of getDocsForType(requestType)) {
+        const blob = docBlobs[d.key]
+        if (blob && appId) {
+          const url = await uploadFile(blob, d.key, appId)
+          if (url) {
+            setDocUrls(prev => ({ ...prev, [d.key]: url }))
+            setDocBlobs(prev => ({ ...prev, [d.key]: null }))
+          } else {
+            toast({ title: 'الصورة لم تحفظ، أعيدي رفعها', description: d.label, variant: 'destructive' })
+          }
+        }
+      }
+
+      if (draft) {
+        toast({ title: 'تم حفظ المسودة' })
+        setDraftId(appId)
+      } else {
+        // Update status to submitted (pending_review) via PATCH
+        if (draftId) {
+          // If this was a draft, submit it
+          try {
+            await fetch('/api/citizen/requests', {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+              body: JSON.stringify({ requestId: appId, action: 'submit_draft' }),
+            })
+          } catch {}
+        }
         setSuccess({ trackingNumber: data.trackingNumber || data.tracking_number || '', id: appId })
       }
     } catch (e) { toast({ title: 'خطأ', description: (e as Error).message, variant: 'destructive' }) }
