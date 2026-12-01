@@ -9,6 +9,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,17 +22,22 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
-import { CURRENCY } from '@/lib/constants'
-import { FileText, MapPin, Trash2, Download, ChevronLeft, Inbox } from 'lucide-react'
+import {
+  FileText, MapPin, Trash2, Download, ChevronLeft, Inbox, Search,
+  Clock, AlertCircle, Edit, RotateCcw, Loader2,
+} from 'lucide-react'
 
-type Filter = 'all' | 'reviewing' | 'pending_fingerprint' | 'completed' | 'rejected' | 'drafts'
+type Filter = 'all' | 'pending_review' | 'under_review' | 'approved' | 'ready_for_pickup' | 'completed' | 'rejected' | 'returned_for_correction' | 'drafts'
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'الكل' },
-  { value: 'reviewing', label: 'قيد المراجعة' },
-  { value: 'pending_fingerprint', label: 'بانتظار البصمة' },
-  { value: 'completed', label: 'تم' },
-  { value: 'rejected', label: 'مرفوض' },
+  { value: 'pending_review', label: 'قيد المراجعة' },
+  { value: 'under_review', label: 'تحت المراجعة' },
+  { value: 'approved', label: 'مقبولة' },
+  { value: 'ready_for_pickup', label: 'جاهزة' },
+  { value: 'completed', label: 'مكتملة' },
+  { value: 'rejected', label: 'مرفوضة' },
+  { value: 'returned_for_correction', label: 'مرتجعة' },
   { value: 'drafts', label: 'مسودات' },
 ]
 
@@ -45,6 +52,15 @@ export function CitizenRequests() {
   const [loading, setLoading] = useState(true)
   const [cancelId, setCancelId] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState(false)
+
+  // Track-by-number state
+  const [trackInput, setTrackInput] = useState('')
+  const [tracking, setTracking] = useState(false)
+  const [trackResult, setTrackResult] = useState<{
+    request: { trackingNumber: string; serviceName: string; status: string; statusLabel: string; progress: number; requestType: string; rejectReason: string; createdAt: string; updatedAt: string }
+    history: { id: string; status: string; statusLabel: string; note: string; createdAt: string }[]
+  } | null>(null)
+  const [trackError, setTrackError] = useState('')
 
   const fetchRequests = useCallback(async () => {
     setLoading(true)
@@ -84,6 +100,24 @@ export function CitizenRequests() {
     }
   }
 
+  async function handleTrack(e: React.FormEvent) {
+    e.preventDefault()
+    if (!trackInput.trim()) return
+    setTracking(true)
+    setTrackError('')
+    setTrackResult(null)
+    try {
+      const res = await fetch(`/api/citizen/track?number=${encodeURIComponent(trackInput.trim())}`, { credentials: 'same-origin' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'لم يتم العثور على الطلب')
+      setTrackResult(data)
+    } catch (e) {
+      setTrackError((e as Error).message)
+    } finally {
+      setTracking(false)
+    }
+  }
+
   function downloadReceipt(r: RequestDTO) {
     const lines = [
       'حكومي - Hukoomi',
@@ -114,12 +148,78 @@ export function CitizenRequests() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-primary">طلباتي</h1>
+        <h1 className="text-xl font-bold text-primary">معاملاتي</h1>
         <span className="text-xs text-muted-foreground">
           {requests.length} طلب
         </span>
       </div>
 
+      {/* Track by number */}
+      <Card className="bg-white">
+        <CardContent className="p-4 space-y-3">
+          <h2 className="text-sm font-bold text-primary flex items-center gap-2">
+            <Search className="size-4 text-accent" /> تتبع برقم الطلب
+          </h2>
+          <form onSubmit={handleTrack} className="flex gap-2">
+            <Input
+              value={trackInput}
+              onChange={(e) => setTrackInput(e.target.value)}
+              placeholder="APP-2026-XXXX"
+              className="h-11 font-mono"
+            />
+            <Button type="submit" disabled={tracking} className="h-11 shrink-0">
+              {tracking ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+              تتبع
+            </Button>
+          </form>
+          {trackError && (
+            <p className="text-xs text-destructive flex items-center gap-1">
+              <AlertCircle className="size-3.5" /> {trackError}
+            </p>
+          )}
+          {trackResult && (
+            <div className="bg-secondary rounded-xl p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-mono font-bold text-accent">{trackResult.request.trackingNumber}</p>
+                  <p className="text-xs text-muted-foreground">{trackResult.request.serviceName}</p>
+                </div>
+                <StatusBadge status={trackResult.request.status} />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">نسبة الإنجاز</span>
+                  <span className="font-bold text-primary">{trackResult.request.progress}%</span>
+                </div>
+                <Progress value={trackResult.request.progress} className="h-2" />
+              </div>
+              {trackResult.request.rejectReason && (
+                <p className="text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded-md p-2">
+                  السبب: {trackResult.request.rejectReason}
+                </p>
+              )}
+              {/* History timeline */}
+              <div className="pt-2 border-t border-border">
+                <p className="text-xs font-bold text-primary mb-2">سجل الحالات</p>
+                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                  {trackResult.history.map((h) => (
+                    <div key={h.id} className="flex items-start gap-2 text-xs">
+                      <Clock className="size-3 text-muted-foreground shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <span className="font-semibold">{h.statusLabel}</span>
+                        {h.note && <span className="text-muted-foreground"> — {h.note}</span>}
+                        <span className="text-muted-foreground block text-[10px]">{new Date(h.createdAt).toLocaleString('ar')}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Filter tabs */}
       <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
         <TabsList className="w-full flex-wrap h-auto py-1 gap-1">
           {FILTERS.map((f) => (
@@ -130,6 +230,7 @@ export function CitizenRequests() {
         </TabsList>
       </Tabs>
 
+      {/* Requests list */}
       {loading ? (
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
@@ -168,6 +269,11 @@ export function CitizenRequests() {
                   <span className="inline-flex items-center gap-1">
                     <FileText className="size-3.5" /> {r.currentStep}
                   </span>
+                  {r.requestType && (
+                    <span className="inline-flex items-center gap-1 bg-secondary rounded px-1.5 py-0.5">
+                      نوع: {r.requestType}
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -178,15 +284,25 @@ export function CitizenRequests() {
                   <Progress value={r.progress} className="h-2" />
                 </div>
 
+                {/* Rejection / return reason */}
+                {r.rejectReason && (
+                  <div className="text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded-md p-2 space-y-1">
+                    <p className="font-bold flex items-center gap-1">
+                      <AlertCircle className="size-3.5" />
+                      {r.status === 'rejected' ? 'سبب الرفض' : 'سبب الإرجاع للتصحيح'}:
+                    </p>
+                    <p>{r.rejectReason}</p>
+                  </div>
+                )}
+
+                {/* Action buttons */}
                 <div className="flex items-center gap-2 pt-1 flex-wrap">
                   {r.isDraft ? (
                     <>
-                      {/* Draft: "أكمل الطلب" + "حذف المسودة", no receipt */}
                       <Button
                         size="sm"
                         className="h-9"
                         onClick={() => {
-                          // Navigate to the service form to complete the draft
                           if (r.serviceCode) selectService(r.serviceCode)
                           setCitizenView('service-form')
                         }}
@@ -221,7 +337,21 @@ export function CitizenRequests() {
                       >
                         <Download className="size-3.5" /> الإيصال
                       </Button>
-                      {r.status !== 'completed' && r.status !== 'rejected' && (
+                      {/* Edit & resubmit for rejected / returned_for_correction */}
+                      {(r.status === 'rejected' || r.status === 'returned_for_correction') && (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="h-9 bg-accent text-primary hover:bg-accent/90"
+                          onClick={() => {
+                            selectRequest(r.id)
+                            setCitizenView('service-form')
+                          }}
+                        >
+                          <Edit className="size-3.5" /> تعديل وإعادة إرسال
+                        </Button>
+                      )}
+                      {r.status !== 'completed' && r.status !== 'rejected' && r.status !== 'returned_for_correction' && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -234,21 +364,11 @@ export function CitizenRequests() {
                     </>
                   )}
                 </div>
-
-                {r.rejectReason && (
-                  <p className="text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded-md p-2">
-                    سبب الرفض: {r.rejectReason}
-                  </p>
-                )}
               </CardContent>
             </Card>
           ))}
         </div>
       )}
-
-      <p className="text-[11px] text-muted-foreground text-center">
-        جميع الرسوم بـ {CURRENCY}. الأرقام تؤكد من المكتب.
-      </p>
 
       <AlertDialog open={!!cancelId} onOpenChange={(o) => !o && setCancelId(null)}>
         <AlertDialogContent>

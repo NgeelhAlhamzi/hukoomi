@@ -46,19 +46,27 @@ export async function GET(req: NextRequest) {
       .eq('user_id', me.id)
       .order('created_at', { ascending: false })
     if (status && status !== 'all') {
-      // Map filter values to DB statuses
+      // Map filter values to DB statuses.
+      // Single-status filters use .eq() for efficiency.
+      // Multi-status filters are applied in memory below.
       const statusMap: Record<string, string[]> = {
-        reviewing: ['pending_review', 'awaiting_payment_confirmation'],
-        fingerprint: ['accepted', 'fingerprint_done', 'ready_for_pickup'],
+        // New direct status filters (each maps to a single DB status)
+        pending_review: ['pending_review'],
+        under_review: ['under_review'],
+        approved: ['approved'],
+        ready_for_pickup: ['ready_for_pickup'],
         completed: ['completed'],
         rejected: ['rejected'],
+        returned_for_correction: ['returned_for_correction'],
         drafts: ['draft'],
+        // Legacy multi-status filters
+        reviewing: ['pending_review', 'awaiting_payment_confirmation'],
+        fingerprint: ['accepted', 'fingerprint_done', 'ready_for_pickup'],
       }
       const dbStatuses = statusMap[status]
       if (dbStatuses && dbStatuses.length === 1) {
         query = query.eq('status', dbStatuses[0])
       }
-      // For multi-status filters, we'll filter in memory below
     }
 
     const { data, error } = await query.limit(100)
@@ -73,9 +81,6 @@ export async function GET(req: NextRequest) {
       const statusMap: Record<string, string[]> = {
         reviewing: ['pending_review', 'awaiting_payment_confirmation'],
         fingerprint: ['accepted', 'fingerprint_done', 'ready_for_pickup'],
-        completed: ['completed'],
-        rejected: ['rejected'],
-        drafts: ['draft'],
       }
       const dbStatuses = statusMap[status]
       if (dbStatuses && dbStatuses.length > 1) {
@@ -103,7 +108,8 @@ export async function GET(req: NextRequest) {
         // Extract requestType from notes or formData
         let requestType = ''
         const notesStr = r.notes || ''
-        const typeMatch = notesStr.match(/نوع الطلب:\s*(.+)/)
+        // New format: "نوع الطلب: تجديد | السبب: xxx"
+        const typeMatch = notesStr.match(/نوع الطلب:\s*([^|]+)/)
         if (typeMatch) requestType = typeMatch[1].trim()
         if (!requestType) requestType = (formData.requestType as string) || ''
         // Try old notes format
@@ -112,6 +118,12 @@ export async function GET(req: NextRequest) {
             const parsed = JSON.parse(notesStr)
             requestType = parsed?.requestType || ''
           } catch { /* ignore */ }
+        }
+        // Extract rejectReason from form_data first, then notes
+        let rejectReason = (formData.rejectReason as string) || ''
+        if (!rejectReason) {
+          const reasonMatch = notesStr.match(/السبب:\s*(.+)/)
+          if (reasonMatch) rejectReason = reasonMatch[1].trim()
         }
         const title = r.service_title || ''
         const serviceCode = title.includes('جواز') ? 'PASSPORT'
@@ -126,11 +138,11 @@ export async function GET(req: NextRequest) {
           trackingNumber: r.tracking_number,
           serviceCode,
           serviceName: r.service_title || 'خدمة',
-          city: (formData.residenceGov as string) || (formData.city as string) || 'المكلا',
+          city: (formData.governorate as string) || (formData.residenceGov as string) || (formData.city as string) || 'المكلا',
           status: r.status,
           progress: statusPercent(r.status),
           label: statusLabel(r.status),
-          rejectReason: (formData.rejectReason as string) || null,
+          rejectReason: rejectReason || null,
           currentStep: statusLabel(r.status),
           paymentMethod: (formData.paymentMethod as string) || null,
           paymentConfirmed: false,
@@ -469,6 +481,39 @@ export async function PATCH(req: NextRequest) {
       const { data: app } = await supabase.from('applications').select('tracking_number').eq('id', requestId).limit(1)
       const trackingNumber = (app && app[0]) ? (app[0] as { tracking_number: string }).tracking_number : ''
       return json({ ok: true, status: result.status, progress: result.progress, label: result.label, trackingNumber })
+    }
+
+    if (action === 'resubmit') {
+      // Citizen edits and resubmits a rejected or returned_for_correction request
+      // The body must include the updated formData
+      const resubmitFormData = (body as { formData?: Record<string, unknown> }).formData
+      if (!resubmitFormData) return jsonError('بيانات النموذج مطلوبة', 400)
+      if (row.status !== 'rejected' && row.status !== 'returned_for_correction') {
+        return jsonError('لا يمكن إعادة إرسال طلب ليس مرفوضاً أو مرتجعاً', 400)
+      }
+      // Clear the rejectReason in form_data and update the form data
+      const updatedFd = { ...resubmitFormData }
+      delete updatedFd.rejectReason
+      // Update form_data and notes (keep requestType)
+      const rt = (resubmitFormData.requestType as string) || ''
+      const { error: updErr } = await supabase
+        .from('applications')
+        .update({
+          form_data: updatedFd,
+          notes: `نوع الطلب: ${rt || 'جديد'}`,
+          applicant_name: (resubmitFormData as Record<string, string>).fullNameAr || me.name,
+          phone: (resubmitFormData as Record<string, string>).phone || me.phone,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', requestId)
+      if (updErr) {
+        console.error('resubmit update error:', updErr.message)
+        return jsonError('فشل تحديث البيانات', 500)
+      }
+      // Now change status to pending_review (this inserts history + notification)
+      const result = await changeStatus(requestId, 'pending_review' as AppStatus, 'أعاد المواطن إرسال الطلب بعد التعديل', me.id)
+      if (!result.ok) return jsonError(result.error, result.status || 500)
+      return json({ ok: true, status: result.status, progress: result.progress, label: result.label, trackingNumber: row.tracking_number })
     }
 
     return jsonError('إجراء غير معروف')

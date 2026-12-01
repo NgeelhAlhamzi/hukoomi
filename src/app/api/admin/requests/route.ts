@@ -125,8 +125,8 @@ export async function PATCH(req: NextRequest) {
     if (!isAdminRole(me.role)) return jsonError('ممنوع - ليس لديك صلاحية', 403)
 
     const body = await req.json()
-    const { requestId, action, rejectReason, message } = body as {
-      requestId?: string; action?: string; rejectReason?: string; message?: string
+    const { requestId, action, rejectReason, reason, message } = body as {
+      requestId?: string; action?: string; rejectReason?: string; reason?: string; message?: string
     }
     if (!requestId || !action) return jsonError('حدد الطلب والإجراء')
 
@@ -192,7 +192,14 @@ export async function PATCH(req: NextRequest) {
       return jsonError('إجراء غير معروف', 400)
     }
 
-    const note = action === 'reject' ? (rejectReason || 'ناقص أوراق') : null
+    // Require a reason for reject and return_for_correction
+    const finalReason = rejectReason?.trim() || reason?.trim() || ''
+    if (action === 'reject' || action === 'return') {
+      if (!finalReason) {
+        return jsonError('السبب مطلوب لهذا الإجراء', 400)
+      }
+    }
+    const note = (action === 'reject' || action === 'return') ? finalReason : null
     const result = await changeStatus(requestId, newStatus as AppStatus, note, me.id)
     if (!result.ok) {
       return jsonError(result.error, result.status || 500)
