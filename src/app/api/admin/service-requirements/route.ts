@@ -14,6 +14,7 @@ const DEFAULT_DOCS: Record<string, Record<string, { key: string; label: string; 
       { key: 'fatherIdCard', label: 'بطاقة الأب لمن بلغ 16', required: true },
       { key: 'reference', label: 'تعريف', required: true },
       { key: 'bloodType', label: 'فصيلة الدم', required: true },
+      { key: 'schoolCertificates', label: 'الشهادات المدرسية', required: true },
     ],
     'تجديد': [
       { key: 'oldIdCard', label: 'البطاقة القديمة', required: true },
@@ -24,6 +25,27 @@ const DEFAULT_DOCS: Record<string, Record<string, { key: string; label: string; 
     ],
     'بدل تالف': [
       { key: 'damagedIdCard', label: 'البطاقة التالفة', required: true },
+    ],
+  },
+  'PASSPORT': {
+    'جديد': [
+      { key: 'idCardCopy', label: 'صورة البطاقة الشخصية', required: true },
+      { key: 'photo4x6', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
+    ],
+    'تجديد': [
+      { key: 'idCardCopy', label: 'صورة البطاقة الشخصية', required: true },
+      { key: 'oldPassport', label: 'الجواز القديم', required: true },
+      { key: 'photo4x6', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
+    ],
+    'بدل فاقد': [
+      { key: 'idCardCopy', label: 'صورة البطاقة الشخصية', required: true },
+      { key: 'lossReport', label: 'بلاغ فقدان من الشرطة', required: true },
+      { key: 'photo4x6', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
+    ],
+    'بدل تالف': [
+      { key: 'idCardCopy', label: 'صورة البطاقة الشخصية', required: true },
+      { key: 'damagedPassport', label: 'الجواز التالف', required: true },
+      { key: 'photo4x6', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
     ],
   },
 }
