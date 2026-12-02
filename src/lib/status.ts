@@ -1,8 +1,12 @@
 // Unified application status labels and percentages.
-// Per the spec, these are the allowed statuses for the ID card service:
-//   draft 0% | pending_review 20% | under_review 40% | approved 60% |
-//   ready_for_pickup 80% | completed 100% | rejected 0% |
-//   returned_for_correction 10% | cancelled 0%
+// ID card service workflow:
+//   draft 0% | pending_review 25% | under_review 50% | approved 100% |
+//   completed 100% | rejected 100% | returned_for_correction 50% | cancelled 0%
+//
+// approved = accepted and ready for pickup (100%)
+// completed = delivered (100%, only after admin clicks "تم التسليم")
+// rejected = rejected (100%, shows reason)
+// returned_for_correction = needs correction (50%, shows reason)
 
 export type AppStatus =
   | 'draft'
@@ -14,24 +18,24 @@ export type AppStatus =
   | 'rejected'
   | 'returned_for_correction'
   | 'cancelled'
-  // Legacy statuses (kept for backward compatibility with old DB rows)
+  // Legacy statuses
   | 'awaiting_payment_confirmation'
   | 'accepted'
   | 'fingerprint_done'
 
 export const STATUS_PERCENT: Record<string, number> = {
   draft: 0,
-  pending_review: 20,
-  under_review: 40,
-  approved: 60,
-  ready_for_pickup: 80,
+  pending_review: 25,
+  under_review: 50,
+  approved: 100,
+  ready_for_pickup: 100,
   completed: 100,
-  rejected: 0,
-  returned_for_correction: 10,
+  rejected: 100,
+  returned_for_correction: 50,
   cancelled: 0,
   // Legacy
   awaiting_payment_confirmation: 30,
-  accepted: 60,
+  accepted: 100,
   fingerprint_done: 75,
 }
 
@@ -39,15 +43,15 @@ export const STATUS_LABEL: Record<string, string> = {
   draft: 'مسودة',
   pending_review: 'قيد المراجعة',
   under_review: 'تحت المراجعة',
-  approved: 'مقبولة',
-  ready_for_pickup: 'جاهزة للاستلام',
-  completed: 'مكتملة',
+  approved: 'مقبولة - جاهزة للاستلام',
+  ready_for_pickup: 'مقبولة - جاهزة للاستلام',
+  completed: 'مكتملة - تم التسليم',
   rejected: 'مرفوضة',
-  returned_for_correction: 'مرتجعة للتصحيح',
+  returned_for_correction: 'تحتاج تعديل',
   cancelled: 'ملغاة',
   // Legacy statuses mapped for display
   awaiting_payment_confirmation: 'بانتظار تأكيد الدفع',
-  accepted: 'مقبولة',
+  accepted: 'مقبولة - جاهزة للاستلام',
   fingerprint_done: 'تمت البصمة',
   pending: 'قيد المراجعة',
   reviewing: 'قيد المراجعة',
@@ -65,20 +69,20 @@ export function statusLabel(status: string | null | undefined): string {
   return STATUS_LABEL[status] ?? 'قيد المراجعة'
 }
 
-// Allowed status transitions. The server refuses to jump out of order.
+// Allowed status transitions.
 export const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   draft: ['pending_review', 'cancelled'],
   pending_review: ['under_review', 'rejected', 'returned_for_correction', 'cancelled'],
   under_review: ['approved', 'rejected', 'returned_for_correction'],
-  approved: ['ready_for_pickup', 'completed'],
+  approved: ['completed', 'rejected'],
   ready_for_pickup: ['completed'],
   completed: [],
   rejected: ['pending_review'], // citizen can resubmit after editing
   returned_for_correction: ['pending_review'], // citizen can resubmit after editing
   cancelled: [],
-  // Legacy transitions (for old data)
+  // Legacy transitions
   awaiting_payment_confirmation: ['under_review', 'rejected', 'cancelled'],
-  accepted: ['ready_for_pickup', 'completed', 'rejected', 'cancelled'],
+  accepted: ['completed', 'rejected', 'cancelled'],
   fingerprint_done: ['ready_for_pickup', 'completed'],
 }
 
@@ -89,7 +93,7 @@ export function canTransition(from: string, to: string): boolean {
   return allowed.includes(to)
 }
 
-// Map an admin action verb to the target status. Returns null if unknown.
+// Map an admin action verb to the target status.
 export function actionToStatus(action: string): string | null {
   switch (action) {
     case 'start_review':
@@ -115,7 +119,7 @@ export function actionToStatus(action: string): string | null {
       return 'pending_review'
     case 'resubmit':
       return 'pending_review'
-    // Legacy actions (kept for other services that may still use them)
+    // Legacy actions
     case 'accept':
       return 'accepted'
     case 'fingerprint_done':

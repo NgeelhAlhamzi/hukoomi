@@ -20,10 +20,8 @@ import {
 } from 'lucide-react'
 
 function TypeTag({ type }: { type: ServiceDTO['type'] }) {
-  if (type === 'online_full') {
-    return <Badge className="bg-green-100 text-green-800 border-green-300 hover:bg-green-100">أونلاين بالكامل</Badge>
-  }
-  return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100">حضور مرة واحدة</Badge>
+  // All services are "تقديم أونلاين - استلام من المكتب" — none is fully online
+  return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100">تقديم أونلاين - استلام من المكتب</Badge>
 }
 
 function StepStatus({ status }: { status: 'done' | 'in_progress' | 'pending' }) {
@@ -173,6 +171,7 @@ export function ServiceDetail() {
                 <h1 className="text-lg font-bold leading-tight">{service.name}</h1>
                 <TypeTag type={service.type} />
               </div>
+              <p className="text-xs opacity-80 pt-1">الخطوات 1 إلى 3 أونلاين، الخطوة 4 للاستلام والبصمة</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -287,7 +286,7 @@ export function ServiceDetail() {
                 <span className="flex items-center justify-center size-7 rounded-lg bg-yellow-100 text-yellow-700">
                   <MapPin className="size-4" />
                 </span>
-                <h3 className="text-sm font-bold text-primary">من المكتب (حضور)</h3>
+                <h3 className="text-sm font-bold text-primary">الخطوة 4: الحضور للاستلام</h3>
               </div>
 
               {office && (

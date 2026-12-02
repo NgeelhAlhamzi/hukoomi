@@ -70,6 +70,7 @@ export async function GET(req: NextRequest) {
         applicantName: r.applicant_name || 'مواطن',
         requestType,
         rejectReason,
+        city: (fd.city as string) || (fd.governorate as string) || (fd.addressGov as string) || 'المكلا',
         createdAt: new Date(r.created_at).toISOString(),
         updatedAt: new Date(r.updated_at || r.created_at).toISOString(),
       },

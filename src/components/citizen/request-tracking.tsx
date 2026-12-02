@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from '@/store/use-app-store'
-import type { RequestDTO } from '@/lib/types'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -12,9 +11,32 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useToast } from '@/hooks/use-toast'
 import {
-  ArrowRight, MapPin, CreditCard, Send, CheckCircle2, Loader2, CircleDashed,
-  MessageSquare, Home, User,
+  ArrowRight, MapPin, Send, CheckCircle2, Loader2, CircleDashed,
+  MessageSquare, Clock, AlertCircle, RotateCcw,
 } from 'lucide-react'
+
+type HistoryEntry = {
+  id: string
+  status: string
+  statusLabel: string
+  note: string
+  createdAt: string
+}
+
+type TrackRequest = {
+  id: string
+  trackingNumber: string
+  serviceName: string
+  status: string
+  statusLabel: string
+  progress: number
+  applicantName: string
+  requestType: string
+  rejectReason: string
+  city: string
+  createdAt: string
+  updatedAt: string
+}
 
 type LocalMessage = {
   id: string
@@ -23,34 +45,14 @@ type LocalMessage = {
   createdAt: string
 }
 
-function StepStatus({ status }: { status: 'done' | 'in_progress' | 'pending' }) {
-  if (status === 'done') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-100 border border-green-300 rounded-full px-2 py-0.5">
-        <CheckCircle2 className="size-3.5" /> تم
-      </span>
-    )
-  }
-  if (status === 'in_progress') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-yellow-700 bg-yellow-100 border border-yellow-300 rounded-full px-2 py-0.5">
-        <Loader2 className="size-3.5 animate-spin" /> جاري
-      </span>
-    )
-  }
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground bg-muted border border-border rounded-full px-2 py-0.5">
-      <CircleDashed className="size-3.5" /> بانتظارك
-    </span>
-  )
-}
-
 export function RequestTracking() {
   const selectedRequestId = useAppStore((s) => s.selectedRequestId)
   const setCitizenView = useAppStore((s) => s.setCitizenView)
+  const selectRequest = useAppStore((s) => s.selectRequest)
   const { toast } = useToast()
 
-  const [request, setRequest] = useState<RequestDTO | null>(null)
+  const [request, setRequest] = useState<TrackRequest | null>(null)
+  const [history, setHistory] = useState<HistoryEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [messages, setMessages] = useState<LocalMessage[]>([])
   const [msgText, setMsgText] = useState('')
@@ -59,10 +61,51 @@ export function RequestTracking() {
   const fetchRequest = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/citizen/requests?status=all')
-      const data = await res.json()
-      const found = (data.requests || []).find((r: RequestDTO) => r.id === selectedRequestId)
-      setRequest(found || null)
+      // Use the track API to get the real status + history
+      // First get the tracking number from the requests list
+      const listRes = await fetch('/api/citizen/requests?status=all', { credentials: 'same-origin' })
+      const listData = await listRes.json()
+      const found = (listData.requests || []).find((r: { id: string; trackingNumber: string; status: string; serviceName: string; city: string; requestType: string; rejectReason: string | null; progress: number; label: string }) => r.id === selectedRequestId)
+      if (!found) {
+        setRequest(null)
+        return
+      }
+      // Now fetch the full detail with history via the track API
+      const trackRes = await fetch(`/api/citizen/track?number=${encodeURIComponent(found.trackingNumber)}`, { credentials: 'same-origin' })
+      const trackData = await trackRes.json()
+      if (trackRes.ok && trackData.request) {
+        setRequest({
+          id: found.id,
+          trackingNumber: trackData.request.trackingNumber,
+          serviceName: trackData.request.serviceName,
+          status: trackData.request.status,
+          statusLabel: trackData.request.statusLabel,
+          progress: trackData.request.progress,
+          applicantName: trackData.request.applicantName,
+          requestType: trackData.request.requestType,
+          rejectReason: trackData.request.rejectReason,
+          city: found.city || 'المكلا',
+          createdAt: trackData.request.createdAt,
+          updatedAt: trackData.request.updatedAt,
+        })
+        setHistory(trackData.history || [])
+      } else {
+        // Fallback to list data
+        setRequest({
+          id: found.id,
+          trackingNumber: found.trackingNumber,
+          serviceName: found.serviceName,
+          status: found.status,
+          statusLabel: found.label || found.currentStep || '',
+          progress: found.progress,
+          applicantName: found.citizenName || '',
+          requestType: found.requestType || '',
+          rejectReason: found.rejectReason || '',
+          city: found.city || 'المكلا',
+          createdAt: found.createdAt,
+          updatedAt: found.updatedAt,
+        })
+      }
     } catch {
       // ignore
     } finally {
@@ -124,37 +167,9 @@ export function RequestTracking() {
     )
   }
 
-  const req = request // non-null alias for TypeScript
-  const needsPayment =
-    (req.status === 'pending_payment_confirm' ||
-      req.currentStep?.includes('دفع') ||
-      req.currentStep?.includes('الرسوم')) && !req.paymentConfirmed
-
-  const onlineSteps = req.steps.filter((s) => s.phase === 'online')
-  const inPersonSteps = req.steps.filter((s) => s.phase === 'in_person')
-
-  function renderSteps(steps: typeof req.steps, startIndex: number) {
-    return (
-      <ol className="relative space-y-3 pr-2">
-        {steps.map((step, i) => (
-          <li key={step.id} className="relative pr-8">
-            {i < steps.length - 1 && (
-              <span className="absolute right-[14px] top-7 bottom-[-12px] w-px bg-border" aria-hidden />
-            )}
-            <span className="absolute right-0 top-0.5 flex items-center justify-center size-7 rounded-full bg-primary text-primary-foreground text-xs font-bold border-2 border-accent">
-              {startIndex + i + 1}
-            </span>
-            <div className="bg-secondary rounded-lg p-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-primary">{step.title}</p>
-                <StepStatus status={step.status} />
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-    )
-  }
+  const req = request
+  const isRejected = req.status === 'rejected'
+  const isReturned = req.status === 'returned_for_correction'
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-4">
@@ -168,101 +183,111 @@ export function RequestTracking() {
           <div className="flex items-start justify-between gap-2 flex-wrap">
             <div>
               <p className="text-xs opacity-80">رقم التتبع</p>
-              <p className="text-lg font-mono font-bold text-accent">{request.trackingNumber}</p>
+              <p className="text-lg font-mono font-bold text-accent">{req.trackingNumber}</p>
             </div>
-            <StatusBadge status={request.status} />
+            <StatusBadge status={req.status} />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="bg-primary-foreground/10 rounded-lg p-2.5">
               <p className="text-[11px] opacity-80">الخدمة</p>
-              <p className="text-sm font-bold">{request.serviceName}</p>
+              <p className="text-sm font-bold">{req.serviceName}</p>
             </div>
             <div className="bg-primary-foreground/10 rounded-lg p-2.5">
               <p className="text-[11px] opacity-80">المدينة</p>
               <p className="text-sm font-bold flex items-center gap-1">
-                <MapPin className="size-3.5 text-accent" /> {request.city}
+                <MapPin className="size-3.5 text-accent" /> {req.city}
               </p>
             </div>
           </div>
+          {req.requestType && (
+            <div className="bg-primary-foreground/10 rounded-lg p-2.5">
+              <p className="text-[11px] opacity-80">نوع الطلب</p>
+              <p className="text-sm font-bold">{req.requestType}</p>
+            </div>
+          )}
           <div className="space-y-1 pt-1">
             <div className="flex items-center justify-between text-xs">
               <span className="opacity-80">نسبة الإنجاز</span>
-              <span className="font-bold">{request.progress}%</span>
+              <span className="font-bold">{req.progress}%</span>
             </div>
-            <Progress value={request.progress} className="h-2 bg-primary-foreground/20 [&>div]:bg-accent" />
-            <p className="text-xs opacity-80 pt-1">الخطوة الحالية: {request.currentStep}</p>
+            <Progress value={req.progress} className="h-2 bg-primary-foreground/20 [&>div]:bg-accent" />
+            <p className="text-xs opacity-80 pt-1">الحالة: {req.statusLabel}</p>
           </div>
         </CardContent>
       </Card>
 
-      {request.rejectReason && (
+      {/* Rejection / return reason */}
+      {req.rejectReason && (isRejected || isReturned) && (
         <Alert variant="destructive">
-          <AlertTitle>تم رفض الطلب</AlertTitle>
-          <AlertDescription>{request.rejectReason}</AlertDescription>
+          <AlertTitle className="flex items-center gap-2">
+            <AlertCircle className="size-4" />
+            {isRejected ? 'تم رفض الطلب' : 'الطلب يحتاج تعديل'}
+          </AlertTitle>
+          <AlertDescription>{req.rejectReason}</AlertDescription>
+          {(isRejected || isReturned) && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2 bg-white"
+              onClick={() => {
+                selectRequest(req.id)
+                setCitizenView('service-form')
+              }}
+            >
+              <RotateCcw className="size-3.5" /> تعديل وإعادة إرسال
+            </Button>
+          )}
         </Alert>
       )}
 
-      {/* Payment CTA */}
-      {needsPayment && (
-        <Card className="bg-accent/10 border-accent/40">
-          <CardContent className="p-4 flex items-center gap-3">
-            <span className="flex items-center justify-center size-12 rounded-xl bg-accent/20 shrink-0">
-              <CreditCard className="size-6 text-accent" />
-            </span>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-sm text-primary">بانتظار الدفع</p>
-              <p className="text-xs text-muted-foreground">ادفع الرسوم لتأكيد طلبك ومتابعة الإجراء.</p>
-            </div>
-            <Button size="sm" onClick={() => setCitizenView('payment')} className="h-9 shrink-0">
-              ادفع الآن
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Timeline */}
-      <section className="space-y-3">
-        <h2 className="text-base font-bold text-primary">مراحل الطلب</h2>
-
-        {onlineSteps.length > 0 && (
-          <Card className="bg-white">
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="flex items-center justify-center size-7 rounded-lg bg-green-100 text-green-700">
-                  <Home className="size-4" />
-                </span>
-                <h3 className="text-sm font-bold text-primary">من البيت (أونلاين)</h3>
-              </div>
-              {renderSteps(onlineSteps, 0)}
-            </CardContent>
-          </Card>
-        )}
-
-        {inPersonSteps.length > 0 && (
-          <Card className="bg-white">
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="flex items-center justify-center size-7 rounded-lg bg-yellow-100 text-yellow-700">
-                  <User className="size-4" />
-                </span>
-                <h3 className="text-sm font-bold text-primary">من المكتب (حضور)</h3>
-              </div>
-              {renderSteps(inPersonSteps, onlineSteps.length)}
-            </CardContent>
-          </Card>
-        )}
-      </section>
+      {/* Status history timeline */}
+      <Card className="bg-white">
+        <CardContent className="p-4 space-y-3">
+          <h2 className="text-base font-bold text-primary">سجل حالات الطلب</h2>
+          {history.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">لا يوجد سجل بعد.</p>
+          ) : (
+            <ol className="relative space-y-3 pr-2">
+              {history.map((h, i) => {
+                const isLast = i === history.length - 1
+                const isCurrent = isLast
+                return (
+                  <li key={h.id} className="relative pr-8">
+                    {!isLast && (
+                      <span className="absolute right-[14px] top-7 bottom-[-12px] w-px bg-border" aria-hidden />
+                    )}
+                    <span className={`absolute right-0 top-0.5 flex items-center justify-center size-7 rounded-full text-xs font-bold border-2 ${
+                      isCurrent
+                        ? 'bg-accent text-primary border-accent'
+                        : 'bg-green-100 text-green-700 border-green-300'
+                    }`}>
+                      {isCurrent ? <Clock className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
+                    </span>
+                    <div className={`rounded-lg p-3 ${isCurrent ? 'bg-accent/10 border border-accent/30' : 'bg-secondary'}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-primary">{h.statusLabel}</p>
+                        <span className="text-[10px] text-muted-foreground">{new Date(h.createdAt).toLocaleString('ar')}</span>
+                      </div>
+                      {h.note && <p className="text-xs text-muted-foreground mt-1">{h.note}</p>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Messages */}
       <Card className="bg-white">
         <CardContent className="p-4 space-y-3">
           <h3 className="text-sm font-bold text-primary flex items-center gap-2">
-            <MessageSquare className="size-4 text-accent" /> تواصل مع الأدمن
+            <MessageSquare className="size-4 text-accent" /> تواصل مع الإدارة
           </h3>
           <div className="space-y-2 max-h-64 overflow-y-auto scroll-area pr-1">
             {messages.length === 0 ? (
               <p className="text-xs text-muted-foreground text-center py-4">
-                لا توجد رسائل بعد. اكتب رسالتك وسيرد عليك الأدمن.
+                لا توجد رسائل بعد. اكتب رسالتك وسيرد عليك الإدارة.
               </p>
             ) : (
               messages.map((m) => (
@@ -286,7 +311,7 @@ export function RequestTracking() {
             <Textarea
               value={msgText}
               onChange={(e) => setMsgText(e.target.value)}
-              placeholder="اكتب رسالتك للأدمن..."
+              placeholder="اكتب رسالتك للإدارة..."
               className="min-h-20"
             />
             <Button

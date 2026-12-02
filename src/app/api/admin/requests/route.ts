@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
           serviceId: r.service_id,
           serviceCode: '',
           serviceName: r.service_title || 'خدمة',
-          city: (fd.addressGov as string) || (fd.city as string) || 'المكلا',
+          city: (fd.city as string) || (fd.governorate as string) || (fd.addressGov as string) || 'المكلا',
           status: r.status,
           progress: statusPercent(r.status),
           label: statusLabel(r.status),

@@ -47,14 +47,61 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ services: [] })
     }
 
+    // Load all service requirements from settings table (stored as JSON)
+    const { data: reqSettings } = await supabase
+      .from('settings')
+      .select('key, value')
+      .like('key', 'service_req:%')
+    const reqMap: Record<string, Record<string, { key: string; label: string; required: boolean; note?: string }[]>> = {}
+    if (reqSettings) {
+      for (const s of reqSettings as { key: string; value: string }[]) {
+        const serviceId = s.key.replace('service_req:', '')
+        try {
+          const parsed = JSON.parse(s.value)
+          if (parsed && typeof parsed === 'object') {
+            reqMap[serviceId] = parsed
+          }
+        } catch { /* ignore */ }
+      }
+    }
+
     // Map DB rows to the ServiceDTO shape the frontend expects.
     const mapped = (data || []).map((s: Record<string, unknown>) => {
       const title = (s.title as string) || (s.name as string) || ''
       const seed = findSeedByTitle(title)
       const priceNum = typeof s.price === 'number' ? s.price : null
       const durationDays = typeof s.duration_days === 'number' ? s.duration_days : null
+      const serviceId = s.id as string
 
-      // required_docs may be a JSON string, an array, or null
+      // Documents per request type: load from settings (admin-edited) or use seed defaults
+      let docsPerType: Record<string, { key: string; label: string; required: boolean; note?: string }[]> = {}
+      if (reqMap[serviceId]) {
+        docsPerType = reqMap[serviceId]
+      } else if (seed?.code === 'ID-CARD') {
+        // Default ID card docs
+        docsPerType = {
+          'إصدار أول مرة': [
+            { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
+            { key: 'birthCertificate', label: 'شهادة الميلاد', required: true },
+            { key: 'fatherIdCard', label: 'صورة بطاقة الأب', required: true },
+            { key: 'residenceProof', label: 'إثبات السكن', required: true, note: 'عقد إيجار أو تعريف سكني' },
+          ],
+          'تجديد': [
+            { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
+            { key: 'oldIdCard', label: 'صورة البطاقة القديمة', required: true },
+          ],
+          'بدل فاقد': [
+            { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
+            { key: 'lossReport', label: 'بلاغ فقدان من الشرطة', required: true },
+          ],
+          'بدل تالف': [
+            { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
+            { key: 'damagedIdCard', label: 'صورة البطاقة التالفة', required: true },
+          ],
+        }
+      }
+
+      // required_docs from DB (may be array, string, or null) — used for flat documents list
       let docs: string[] = []
       const rawDocs = s.required_docs as unknown
       if (Array.isArray(rawDocs)) {
@@ -65,8 +112,17 @@ export async function GET(req: NextRequest) {
           if (Array.isArray(parsed)) docs = parsed.filter((d): d is string => typeof d === 'string')
         } catch { /* ignore */ }
       } else if (typeof rawDocs === 'string' && rawDocs.trim()) {
-        // Comma-separated or newline-separated docs
         docs = rawDocs.split(/[,،\n]/).map((d) => d.trim()).filter(Boolean)
+      }
+      // If no flat docs but we have docsPerType, flatten it
+      if (docs.length === 0 && Object.keys(docsPerType).length > 0) {
+        const allDocs = new Set<string>()
+        for (const type of Object.keys(docsPerType)) {
+          for (const d of docsPerType[type]) {
+            allDocs.add(d.label)
+          }
+        }
+        docs = Array.from(allDocs)
       }
 
       return {
@@ -87,6 +143,7 @@ export async function GET(req: NextRequest) {
         priceNumber: priceNum,
         requiresOfficeVisit: seed?.requiresOfficeVisit ?? true,
         documents: docs.length > 0 ? docs : (seed?.documents ?? []),
+        docsPerType,
         features: seed?.features ?? [],
         notes: seed?.notes ?? null,
         iconName: seed?.iconName || 'FileText',

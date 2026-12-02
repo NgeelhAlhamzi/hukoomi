@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { getCurrentUser } from '@/lib/auth'
 import { json, jsonError, handleApiError } from '@/lib/api'
-import { canonicalRole } from '@/lib/role-routing'
+import { isAdminRole, canonicalRole } from '@/lib/role-routing'
 import { SERVICES_SEED } from '@/lib/constants'
 
 export const runtime = 'nodejs'
@@ -19,10 +19,22 @@ function findSeedByTitle(title: string) {
   return undefined
 }
 
+// Map admin role to the service titles they can manage
+function allowedServiceTitlesForAdmin(role: string): string[] | null {
+  const r = canonicalRole(role)
+  if (r === 'admin_general') return null // all services
+  if (r === 'admin_passport') return ['جواز سفر', 'جواز']
+  if (r === 'admin_idcard') return ['بطاقة شخصية', 'بطاقة']
+  if (r === 'admin_traffic') return ['رخصة قيادة', 'رخصة', 'مخالفات مرور', 'مخالفات']
+  if (r === 'admin_business') return ['سجل تجاري', 'سجل']
+  if (r === 'tax_admin') return ['ضرائب', 'سداد الضرائب']
+  return []
+}
+
 export async function GET() {
   return handleApiError(async () => {
     const me = await getCurrentUser()
-    if (!me || canonicalRole(me.role) !== 'admin_general') return jsonError('غير مصرح', 401)
+    if (!me || !isAdminRole(me.role)) return jsonError('غير مصرح', 401)
 
     const { data, error } = await supabase
       .from('services')
@@ -34,7 +46,16 @@ export async function GET() {
       return jsonError('فشل تحميل الخدمات', 500)
     }
 
-    const services = (data || []).map((s: Record<string, unknown>) => {
+    // Filter services by admin role (general admin sees all, service admins see their own only)
+    const allowedTitles = allowedServiceTitlesForAdmin(me.role)
+    const filtered = allowedTitles === null
+      ? (data || [])
+      : (data || []).filter((s: Record<string, unknown>) => {
+          const title = (s.title as string) || ''
+          return (allowedTitles as string[]).some(t => title.includes(t))
+        })
+
+    const services = filtered.map((s: Record<string, unknown>) => {
       const title = (s.title as string) || ''
       const seed = findSeedByTitle(title)
       const priceNum = typeof s.price === 'number' ? s.price : null

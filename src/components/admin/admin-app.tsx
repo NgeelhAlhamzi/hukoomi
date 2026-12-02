@@ -22,6 +22,7 @@ import { AdminRequestsTable } from '@/components/admin/admin-requests-table'
 import { UserManagement } from '@/components/admin/user-management'
 import { OfficeManagement } from '@/components/admin/office-management'
 import { ServiceManagement } from '@/components/admin/service-management'
+import { ServiceRequirementsEditor } from '@/components/admin/service-requirements-editor'
 import { ActivityLog } from '@/components/admin/activity-log'
 import { AdminSettings } from '@/components/admin/admin-settings'
 import { AdminAbout } from '@/components/admin/admin-about'
@@ -64,6 +65,7 @@ const GENERAL_NAV: NavItem[] = [
   { view: 'users', label: 'إدارة المستخدمين', icon: Users },
   { view: 'offices', label: 'إدارة المكاتب', icon: Building2 },
   { view: 'services', label: 'إدارة الخدمات', icon: Settings },
+  { view: 'requirements', label: 'متطلبات الخدمات', icon: Settings },
   { view: 'settings', label: 'إعدادات الدفع', icon: Settings },
   { view: 'activity', label: 'سجل النشاط', icon: Activity },
   { view: 'about', label: 'من نحن', icon: Shield },
@@ -72,6 +74,7 @@ const GENERAL_NAV: NavItem[] = [
 const OTHER_NAV: NavItem[] = [
   { view: 'dashboard', label: 'لوحة التحكم', icon: LayoutDashboard },
   { view: 'requests', label: 'الطلبات', icon: FileText },
+  { view: 'requirements', label: 'متطلبات الخدمة', icon: Settings },
   { view: 'about', label: 'من نحن', icon: Shield },
 ]
 
@@ -125,6 +128,16 @@ export function AdminApp() {
     if (adminView === 'guests' && isGeneral) return <GuestVisitorsPanel />
     if (adminView === 'offices' && isGeneral) return <OfficeManagement />
     if (adminView === 'services' && isGeneral) return <ServiceManagement />
+    if (adminView === 'requirements') {
+      // General admin can select any service; service admins edit their own service only
+      if (isGeneral) {
+        return <ServiceRequirementsEditor allowServiceSelection />
+      }
+      // For service-specific admins, pass their service's ID-CARD / PASSPORT etc.
+      // We need to fetch the service ID first — use a wrapper that allows selection
+      // but filters to the admin's service
+      return <ServiceRequirementsEditor allowServiceSelection />
+    }
     if (adminView === 'settings' && isGeneral) return <AdminSettings />
     if (adminView === 'activity' && isGeneral) return <ActivityLog />
     if (adminView === 'about') return <AdminAbout />

@@ -60,10 +60,10 @@ const EMPTY: FormValues = {
   notes: '',
 }
 
-// === Document definitions per request type ===
+// === Default document definitions per request type (fallback if DB has none) ===
 type DocDef = { key: string; label: string; required: boolean; note?: string }
 
-function getDocsForType(requestType: string): DocDef[] {
+function getDocsForTypeDefault(requestType: string): DocDef[] {
   const common: DocDef[] = [
     { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
   ]
@@ -225,9 +225,19 @@ export function IdCardForm() {
   const [draftId, setDraftId] = useState<string | null>(null)
   const [showDraftPrompt, setShowDraftPrompt] = useState(false)
   const [success, setSuccess] = useState<{ trackingNumber: string; id: string } | null>(null)
+  // Dynamic document requirements loaded from DB (admin-editable)
+  const [docsPerType, setDocsPerType] = useState<Record<string, DocDef[]>>({})
 
   const requestType = values.requestType
   const needsOldId = requestType === 'تجديد' || requestType === 'بدل فاقد' || requestType === 'بدل تالف'
+
+  // Get documents for the current request type — from DB if available, else from defaults
+  function getDocsForType(type: string): DocDef[] {
+    if (docsPerType[type] && docsPerType[type].length > 0) {
+      return docsPerType[type]
+    }
+    return getDocsForTypeDefault(type)
+  }
 
   const stepTitles = ['نوع الطلب', 'البيانات الشخصية', 'المستندات', 'مراجعة وإرسال']
   const totalSteps = stepTitles.length
@@ -237,6 +247,17 @@ export function IdCardForm() {
     async function init() {
       setLoading(true)
       try {
+        // Load service data (including dynamic document requirements from DB)
+        const svcRes = await fetch('/api/services', { credentials: 'same-origin' })
+        if (svcRes.ok) {
+          const svcData = await svcRes.json()
+          const svc = (svcData.services || []).find((s: { code?: string; name?: string; docsPerType?: Record<string, DocDef[]> }) =>
+            s.code === 'ID-CARD' || (s.name || '').includes('بطاقة')
+          )
+          if (svc?.docsPerType && Object.keys(svc.docsPerType).length > 0) {
+            setDocsPerType(svc.docsPerType)
+          }
+        }
         // Pre-fill from user profile
         if (user) {
           setValues(v => ({

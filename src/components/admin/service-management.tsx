@@ -252,7 +252,7 @@ export function ServiceManagement() {
                   <div className="grid grid-cols-2 gap-1.5 text-xs">
                     <div className="bg-secondary rounded-md px-2 py-1.5">
                       <div className="text-muted-foreground text-[10px]">النوع</div>
-                      <div className="font-semibold text-foreground">{svc.type === 'online_full' ? 'أونلاين كامل' : 'حضوري مرة واحدة'}</div>
+                      <div className="font-semibold text-foreground">تقديم أونلاين - استلام من المكتب</div>
                     </div>
                     <div className="bg-secondary rounded-md px-2 py-1.5">
                       <div className="text-muted-foreground text-[10px]">المدة</div>
@@ -306,7 +306,7 @@ export function ServiceManagement() {
                       </TableCell>
                       <TableCell className="font-mono text-xs">{svc.code}</TableCell>
                       <TableCell className="text-xs">
-                        {svc.type === 'online_full' ? 'أونلاين كامل' : 'حضوري مرة واحدة'}
+                        {'تقديم أونلاين - استلام من المكتب'}
                       </TableCell>
                       <TableCell className="text-xs">{svc.duration}</TableCell>
                       <TableCell className="text-xs">{svc.price}</TableCell>
@@ -378,8 +378,7 @@ export function ServiceManagement() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="online_full">أونلاين كامل</SelectItem>
-                    <SelectItem value="in_person_once">حضوري مرة واحدة</SelectItem>
+                    <SelectItem value="in_person_once">تقديم أونلاين - استلام من المكتب</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -22,10 +22,8 @@ import { normalizeArabic } from '@/lib/normalize'
 import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart, MessageSquareWarning, X } from 'lucide-react'
 
 function TypeTag({ type }: { type: ServiceDTO['type'] }) {
-  if (type === 'online_full') {
-    return <Badge className="bg-green-100 text-green-800 border-green-300 hover:bg-green-100">أونلاين بالكامل</Badge>
-  }
-  return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100">حضور مرة واحدة</Badge>
+  // All services are "تقديم أونلاين - استلام من المكتب" — none is fully online
+  return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100">تقديم أونلاين - استلام من المكتب</Badge>
 }
 
 export function CitizenHome() {
