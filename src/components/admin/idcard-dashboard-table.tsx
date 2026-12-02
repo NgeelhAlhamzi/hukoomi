@@ -75,7 +75,7 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'ready_for_pickup', label: 'جاهزة للاستلام' },
   { value: 'completed', label: 'مكتملة' },
   { value: 'rejected', label: 'مرفوضة' },
-  { value: 'returned_for_correction', label: 'مرتجعة للتصحيح' },
+  { value: 'needs_correction', label: 'يطلب تعديل' },
 ]
 
 type ActionPayload =

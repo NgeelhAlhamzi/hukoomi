@@ -19,9 +19,13 @@ import {
   MapPin, Phone, Copy, Map, FileText, Info, Check, PhoneOff,
 } from 'lucide-react'
 
-function TypeTag({ type }: { type: ServiceDTO['type'] }) {
-  // All services are "تقديم أونلاين - استلام من المكتب" — none is fully online
-  return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100">تقديم أونلاين - استلام من المكتب</Badge>
+function TypeTag({ submissionMethod }: { submissionMethod?: string }) {
+  // Show the submission method from DB: "الحضور مرة واحدة" or "أونلاين فقط"
+  const label = submissionMethod === 'online_only' ? 'أونلاين فقط' : 'الحضور مرة واحدة'
+  const cls = submissionMethod === 'online_only'
+    ? 'bg-green-100 text-green-800 border-green-300 hover:bg-green-100'
+    : 'bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100'
+  return <Badge className={cls}>{label}</Badge>
 }
 
 function StepStatus({ status }: { status: 'done' | 'in_progress' | 'pending' }) {
@@ -169,9 +173,8 @@ export function ServiceDetail() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-lg font-bold leading-tight">{service.name}</h1>
-                <TypeTag type={service.type} />
+                <TypeTag submissionMethod={service.submissionMethod} />
               </div>
-              <p className="text-xs opacity-80 pt-1">الخطوات 1 إلى 3 أونلاين، الخطوة 4 للاستلام والبصمة</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -286,7 +289,7 @@ export function ServiceDetail() {
                 <span className="flex items-center justify-center size-7 rounded-lg bg-yellow-100 text-yellow-700">
                   <MapPin className="size-4" />
                 </span>
-                <h3 className="text-sm font-bold text-primary">الخطوة 4: الحضور للاستلام</h3>
+                <h3 className="text-sm font-bold text-primary">الخطوة 4: الاستلام من المكتب</h3>
               </div>
 
               {office && (

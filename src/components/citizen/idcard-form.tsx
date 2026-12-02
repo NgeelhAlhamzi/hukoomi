@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 const IDCARD_SERVICE_ID = '0cd6891b-e147-4c11-aa15-700152d1da40'
 const IDCARD_SERVICE_TITLE = 'بطاقة شخصية'
 
-const REQUEST_TYPES = ['إصدار أول مرة', 'تجديد', 'بدل فاقد', 'بدل تالف'] as const
+const REQUEST_TYPES = ['أول مرة', 'تجديد', 'بدل فاقد', 'بدل تالف'] as const
 const GOVERNORATES = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز', 'أبين', 'حضرموت', 'الحديدة', 'ذمار', 'إب'] as const
 const PICKUP_LOCATIONS = ['المكلا - مركز الأحوال المدنية', 'عدن - المنصورة', 'عدن - التواهي', 'صنعاء - أمانة العاصمة', 'تعز - التحرير', 'إب - الظهار', 'أبين - زنجبار'] as const
 
@@ -67,20 +67,35 @@ function getDocsForTypeDefault(requestType: string): DocDef[] {
   const common: DocDef[] = [
     { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
   ]
-  if (requestType === 'إصدار أول مرة') {
+  if (requestType === 'أول مرة') {
     return [
       ...common,
       { key: 'birthCertificate', label: 'شهادة الميلاد', required: true },
-      { key: 'fatherIdCard', label: 'صورة بطاقة الأب', required: true },
-      { key: 'residenceProof', label: 'إثبات السكن', required: true, note: 'عقد إيجار أو تعريف سكني' },
+      { key: 'fatherIdCard', label: 'بطاقة الأب لمن بلغ 16', required: true },
+      { key: 'reference', label: 'تعريف', required: true },
+      { key: 'bloodType', label: 'فصيلة الدم', required: true },
     ]
   }
-  // تجديد، بدل فاقد، بدل تالف
-  return [
-    ...common,
-    { key: 'oldIdCard', label: 'صورة البطاقة القديمة', required: true },
-    { key: 'residenceProof', label: 'إثبات السكن', required: true, note: 'عقد إيجار أو تعريف سكني' },
-  ]
+  if (requestType === 'تجديد') {
+    return [
+      ...common,
+      { key: 'oldIdCard', label: 'البطاقة القديمة', required: true },
+    ]
+  }
+  if (requestType === 'بدل فاقد') {
+    return [
+      ...common,
+      { key: 'lossReport', label: 'بلاغ فقدان', required: true },
+      { key: 'oldIdCard', label: 'البطاقة القديمة (إن وجدت)', required: false },
+    ]
+  }
+  if (requestType === 'بدل تالف') {
+    return [
+      ...common,
+      { key: 'damagedIdCard', label: 'البطاقة التالفة', required: true },
+    ]
+  }
+  return common
 }
 
 // === Image resizing helper ===

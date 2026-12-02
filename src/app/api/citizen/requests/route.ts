@@ -57,7 +57,8 @@ export async function GET(req: NextRequest) {
         ready_for_pickup: ['ready_for_pickup'],
         completed: ['completed'],
         rejected: ['rejected'],
-        returned_for_correction: ['returned_for_correction'],
+        needs_correction: ['needs_correction'],
+        returned_for_correction: ['needs_correction'], // legacy alias
         drafts: ['draft'],
         // Legacy multi-status filters
         reviewing: ['pending_review', 'awaiting_payment_confirmation'],
@@ -488,8 +489,8 @@ export async function PATCH(req: NextRequest) {
       // The body must include the updated formData
       const resubmitFormData = (body as { formData?: Record<string, unknown> }).formData
       if (!resubmitFormData) return jsonError('بيانات النموذج مطلوبة', 400)
-      if (row.status !== 'rejected' && row.status !== 'returned_for_correction') {
-        return jsonError('لا يمكن إعادة إرسال طلب ليس مرفوضاً أو مرتجعاً', 400)
+      if (row.status !== 'rejected' && row.status !== 'needs_correction' && row.status !== 'returned_for_correction') {
+        return jsonError('لا يمكن إعادة إرسال طلب ليس مرفوضاً أو يحتاج تعديل', 400)
       }
       // Clear the rejectReason in form_data and update the form data
       const updatedFd = { ...resubmitFormData }

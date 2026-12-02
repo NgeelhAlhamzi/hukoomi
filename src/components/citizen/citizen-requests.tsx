@@ -27,7 +27,7 @@ import {
   Clock, AlertCircle, Edit, RotateCcw, Loader2,
 } from 'lucide-react'
 
-type Filter = 'all' | 'pending_review' | 'under_review' | 'approved' | 'ready_for_pickup' | 'completed' | 'rejected' | 'returned_for_correction' | 'drafts'
+type Filter = 'all' | 'pending_review' | 'under_review' | 'approved' | 'ready_for_pickup' | 'completed' | 'rejected' | 'needs_correction' | 'drafts'
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'الكل' },
@@ -37,7 +37,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'ready_for_pickup', label: 'جاهزة' },
   { value: 'completed', label: 'مكتملة' },
   { value: 'rejected', label: 'مرفوضة' },
-  { value: 'returned_for_correction', label: 'مرتجعة' },
+  { value: 'needs_correction', label: 'يطلب تعديل' },
   { value: 'drafts', label: 'مسودات' },
 ]
 
@@ -289,7 +289,7 @@ export function CitizenRequests() {
                   <div className="text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded-md p-2 space-y-1">
                     <p className="font-bold flex items-center gap-1">
                       <AlertCircle className="size-3.5" />
-                      {r.status === 'rejected' ? 'سبب الرفض' : 'سبب الإرجاع للتصحيح'}:
+                      {r.status === 'rejected' ? 'سبب الرفض' : 'سبب التعديل المطلوب'}:
                     </p>
                     <p>{r.rejectReason}</p>
                   </div>
@@ -337,8 +337,8 @@ export function CitizenRequests() {
                       >
                         <Download className="size-3.5" /> الإيصال
                       </Button>
-                      {/* Edit & resubmit for rejected / returned_for_correction */}
-                      {(r.status === 'rejected' || r.status === 'returned_for_correction') && (
+                      {/* Edit & resubmit for rejected / needs_correction */}
+                      {(r.status === 'rejected' || r.status === 'needs_correction' || r.status === 'returned_for_correction') && (
                         <Button
                           size="sm"
                           variant="default"
@@ -351,7 +351,7 @@ export function CitizenRequests() {
                           <Edit className="size-3.5" /> تعديل وإعادة إرسال
                         </Button>
                       )}
-                      {r.status !== 'completed' && r.status !== 'rejected' && r.status !== 'returned_for_correction' && (
+                      {r.status !== 'completed' && r.status !== 'rejected' && r.status !== 'needs_correction' && r.status !== 'returned_for_correction' && (
                         <Button
                           size="sm"
                           variant="ghost"

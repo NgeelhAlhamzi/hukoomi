@@ -5,11 +5,13 @@ export type ServiceDTO = {
   code: string
   name: string
   type: 'online_full' | 'in_person_once'
+  submissionMethod?: string // 'in_person_once' or 'online_only' — from DB
   duration: string
   validity: string | null
   price: string
   requiresOfficeVisit: boolean
   documents: string[]
+  docsPerType?: Record<string, { key: string; label: string; required: boolean; note?: string }[]>
   features: string[]
   notes: string | null
   iconName: string

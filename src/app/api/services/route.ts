@@ -65,6 +65,19 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // Load all service submission methods from settings table
+    const { data: methodSettings } = await supabase
+      .from('settings')
+      .select('key, value')
+      .like('key', 'service_method:%')
+    const methodMap: Record<string, string> = {}
+    if (methodSettings) {
+      for (const s of methodSettings as { key: string; value: string }[]) {
+        const serviceId = s.key.replace('service_method:', '')
+        methodMap[serviceId] = s.value
+      }
+    }
+
     // Map DB rows to the ServiceDTO shape the frontend expects.
     const mapped = (data || []).map((s: Record<string, unknown>) => {
       const title = (s.title as string) || (s.name as string) || ''
@@ -132,6 +145,7 @@ export async function GET(req: NextRequest) {
         title,
         description: (s.description as string) || null,
         type: seed?.type || 'in_person_once',
+        submissionMethod: methodMap[serviceId] || (seed?.code === 'ID-CARD' ? 'in_person_once' : (seed?.requiresOfficeVisit ? 'in_person_once' : 'online_only')),
         duration: durationDays ? `${durationDays} أيام` : (s.duration as string) || (seed?.duration || 'يتم التأكيد من المكتب'),
         duration_days: durationDays,
         validity: seed?.validity ?? null,

@@ -26,6 +26,7 @@ type ServiceInfo = {
   price: number | null
   durationDays: number | null
   code: string | null
+  submissionMethod?: string
 }
 
 type Props = {
@@ -41,9 +42,11 @@ export function ServiceRequirementsEditor({ fixedServiceId, allowServiceSelectio
   const [selectedServiceId, setSelectedServiceId] = useState<string>(fixedServiceId || '')
   const [serviceInfo, setServiceInfo] = useState<ServiceInfo | null>(null)
   const [docsPerType, setDocsPerType] = useState<DocsPerType>({})
+  const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState('')
   const [durationDays, setDurationDays] = useState('')
+  const [submissionMethod, setSubmissionMethod] = useState<string>('in_person_once')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -83,9 +86,11 @@ export function ServiceRequirementsEditor({ fixedServiceId, allowServiceSelectio
       if (!res.ok) throw new Error(data.error || 'فشل تحميل المتطلبات')
       setServiceInfo(data.service)
       setDocsPerType(data.docsPerType || {})
+      setTitle(data.service?.title || '')
       setDescription(data.service?.description || '')
       setPrice(data.service?.price?.toString() || '')
       setDurationDays(data.service?.durationDays?.toString() || '')
+      setSubmissionMethod(data.submissionMethod || data.service?.submissionMethod || 'in_person_once')
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -108,7 +113,9 @@ export function ServiceRequirementsEditor({ fixedServiceId, allowServiceSelectio
       const body: Record<string, unknown> = {
         serviceId: selectedServiceId,
         docsPerType,
+        submissionMethod,
       }
+      if (title !== serviceInfo?.title) body.title = title
       if (description !== serviceInfo?.description) body.description = description
       if (price && price !== (serviceInfo?.price?.toString() || '')) {
         body.price = parseInt(price, 10) || 0
@@ -207,6 +214,15 @@ export function ServiceRequirementsEditor({ fixedServiceId, allowServiceSelectio
             <div className="bg-white border border-border rounded-lg p-3 space-y-3">
               <h3 className="text-sm font-bold text-primary">معلومات الخدمة</h3>
               <div className="space-y-1.5">
+                <Label htmlFor="svc-title"><FileText className="size-3.5 inline ml-1" /> اسم الخدمة</Label>
+                <Input
+                  id="svc-title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="اسم الخدمة"
+                />
+              </div>
+              <div className="space-y-1.5">
                 <Label htmlFor="svc-desc"><FileText className="size-3.5 inline ml-1" /> الوصف</Label>
                 <Textarea
                   id="svc-desc"
@@ -237,6 +253,18 @@ export function ServiceRequirementsEditor({ fixedServiceId, allowServiceSelectio
                     placeholder="0"
                   />
                 </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="svc-method">طريقة التقديم</Label>
+                <Select value={submissionMethod} onValueChange={setSubmissionMethod}>
+                  <SelectTrigger className="w-full h-10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="in_person_once">الحضور مرة واحدة</SelectItem>
+                    <SelectItem value="online_only">أونلاين فقط</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 

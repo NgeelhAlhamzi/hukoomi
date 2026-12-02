@@ -59,13 +59,13 @@ export async function GET(req: NextRequest) {
       .eq('service_id', IDCARD_SERVICE_ID)
       .eq('status', 'completed')
 
-    const { count: returnedForCorrection, error: rcErr } = await supabase
+    const { count: needsCorrection, error: ncErr } = await supabase
       .from('applications')
       .select('id', { count: 'exact', head: true })
       .eq('service_id', IDCARD_SERVICE_ID)
-      .eq('status', 'returned_for_correction')
+      .eq('status', 'needs_correction')
 
-    if (totalErr || prErr || urErr || apErr || rjErr || rfpErr || cpErr || rcErr) {
+    if (totalErr || prErr || urErr || apErr || rjErr || rfpErr || cpErr || ncErr) {
       console.error('idcard-stats error:', {
         totalErr: totalErr?.message,
         prErr: prErr?.message,
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
         rejected: rejected || 0,
         ready_for_pickup: readyForPickup || 0,
         completed: completed || 0,
-        returned_for_correction: returnedForCorrection || 0,
+        needs_correction: needsCorrection || 0,
       },
     })
   })

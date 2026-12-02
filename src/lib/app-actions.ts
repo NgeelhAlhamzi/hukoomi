@@ -99,8 +99,8 @@ export async function changeStatus(
     ? row.form_data as Record<string, unknown>
     : {}
   const updatedFormData: Record<string, unknown> = { ...existingFormData }
-  // Set rejectReason for rejected/returned statuses; clear it for others
-  if (newStatus === 'rejected' || newStatus === 'returned_for_correction') {
+  // Set rejectReason for rejected/needs_correction statuses; clear it for others
+  if (newStatus === 'rejected' || newStatus === 'needs_correction') {
     updatedFormData.rejectReason = note || ''
   } else {
     // Clear rejectReason when moving forward
@@ -112,7 +112,7 @@ export async function changeStatus(
   const oldNotes = row.notes || ''
   const typeMatch = oldNotes.match(/نوع الطلب:\s*(.+)/)
   const requestTypeStr = typeMatch ? typeMatch[1].trim() : ''
-  if (newStatus === 'rejected' || newStatus === 'returned_for_correction') {
+  if (newStatus === 'rejected' || newStatus === 'needs_correction') {
     notesValue = `نوع الطلب: ${requestTypeStr || 'جديد'} | السبب: ${note || ''}`
   } else {
     // Keep just the type, drop any old reason
@@ -159,7 +159,7 @@ export async function changeStatus(
     under_review: { title: 'طلبك تحت المراجعة', message: `طلب ${row.tracking_number} بدأت مراجعته من قبل الموظف المختص.` },
     approved: { title: 'تم قبول طلبك', message: `طلب ${row.tracking_number} تم قبوله. سيتم تجهيزه للاستلام.` },
     rejected: { title: 'تم رفض طلبك', message: `طلب ${row.tracking_number} رفض.${note ? ' السبب: ' + note : ''}` },
-    returned_for_correction: { title: 'طلبك مرتجع للتصحيح', message: `طلب ${row.tracking_number} يحتاج تصحيح.${note ? ' السبب: ' + note : ''}` },
+    needs_correction: { title: 'طلبك يحتاج تعديل', message: `طلب ${row.tracking_number} يحتاج تصحيح.${note ? ' السبب: ' + note : ''}` },
     ready_for_pickup: { title: 'طلبك جاهز للاستلام', message: `طلب ${row.tracking_number} جاهز. راجع المكتب للاستلام.` },
     completed: { title: 'تم إكمال الطلب', message: `طلب ${row.tracking_number} اكتمل بنجاح.` },
     cancelled: { title: 'تم إلغاء الطلب', message: `طلب ${row.tracking_number} ألغي.` },

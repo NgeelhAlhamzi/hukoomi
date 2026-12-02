@@ -169,7 +169,7 @@ export function RequestTracking() {
 
   const req = request
   const isRejected = req.status === 'rejected'
-  const isReturned = req.status === 'returned_for_correction'
+  const isReturned = req.status === 'needs_correction' || req.status === 'returned_for_correction'
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-4">

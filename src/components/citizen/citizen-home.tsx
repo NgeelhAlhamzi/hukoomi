@@ -21,9 +21,13 @@ import { cn } from '@/lib/utils'
 import { normalizeArabic } from '@/lib/normalize'
 import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart, MessageSquareWarning, X } from 'lucide-react'
 
-function TypeTag({ type }: { type: ServiceDTO['type'] }) {
-  // All services are "تقديم أونلاين - استلام من المكتب" — none is fully online
-  return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100">تقديم أونلاين - استلام من المكتب</Badge>
+function TypeTag({ submissionMethod }: { submissionMethod?: string }) {
+  // Show the submission method from DB: "الحضور مرة واحدة" or "أونلاين فقط"
+  const label = submissionMethod === 'online_only' ? 'أونلاين فقط' : 'الحضور مرة واحدة'
+  const cls = submissionMethod === 'online_only'
+    ? 'bg-green-100 text-green-800 border-green-300 hover:bg-green-100'
+    : 'bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100'
+  return <Badge className={cls}>{label}</Badge>
 }
 
 export function CitizenHome() {
@@ -153,7 +157,7 @@ export function CitizenHome() {
                       <span className="flex items-center justify-center size-12 rounded-xl bg-accent/20 border border-accent/40">
                         <ServiceIcon name={s.iconName} className="size-6 text-accent" />
                       </span>
-                      <TypeTag type={s.type} />
+                      <TypeTag submissionMethod={s.submissionMethod} />
                     </div>
                     <div>
                       <p className="font-bold text-base leading-tight">{s.name}</p>
@@ -305,7 +309,7 @@ export function CitizenHome() {
                         <Clock className="size-3" /> {s.duration}
                       </p>
                     </div>
-                    <TypeTag type={s.type} />
+                    <TypeTag submissionMethod={s.submissionMethod} />
                   </button>
                 ))}
               </div>

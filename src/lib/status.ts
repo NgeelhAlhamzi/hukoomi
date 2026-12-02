@@ -1,37 +1,39 @@
 // Unified application status labels and percentages.
 // ID card service workflow:
-//   draft 0% | pending_review 25% | under_review 50% | approved 100% |
-//   completed 100% | rejected 100% | returned_for_correction 50% | cancelled 0%
+//   draft 0% | pending_review 25% | under_review 50% | needs_correction 50% |
+//   approved 100% | completed 100% | rejected 100% | cancelled 0%
 //
 // approved = accepted and ready for pickup (100%)
 // completed = delivered (100%, only after admin clicks "تم التسليم")
 // rejected = rejected (100%, shows reason)
-// returned_for_correction = needs correction (50%, shows reason)
+// needs_correction = needs correction (50%, shows reason)
 
 export type AppStatus =
   | 'draft'
   | 'pending_review'
   | 'under_review'
+  | 'needs_correction'
   | 'approved'
   | 'ready_for_pickup'
   | 'completed'
   | 'rejected'
-  | 'returned_for_correction'
   | 'cancelled'
   // Legacy statuses
   | 'awaiting_payment_confirmation'
   | 'accepted'
   | 'fingerprint_done'
+  | 'returned_for_correction'
 
 export const STATUS_PERCENT: Record<string, number> = {
   draft: 0,
   pending_review: 25,
   under_review: 50,
+  needs_correction: 50,
   approved: 100,
   ready_for_pickup: 100,
   completed: 100,
   rejected: 100,
-  returned_for_correction: 50,
+  returned_for_correction: 50, // legacy alias
   cancelled: 0,
   // Legacy
   awaiting_payment_confirmation: 30,
@@ -43,11 +45,12 @@ export const STATUS_LABEL: Record<string, string> = {
   draft: 'مسودة',
   pending_review: 'قيد المراجعة',
   under_review: 'تحت المراجعة',
+  needs_correction: 'يطلب تعديل',
   approved: 'مقبولة - جاهزة للاستلام',
   ready_for_pickup: 'مقبولة - جاهزة للاستلام',
   completed: 'مكتملة - تم التسليم',
   rejected: 'مرفوضة',
-  returned_for_correction: 'تحتاج تعديل',
+  returned_for_correction: 'يطلب تعديل', // legacy alias
   cancelled: 'ملغاة',
   // Legacy statuses mapped for display
   awaiting_payment_confirmation: 'بانتظار تأكيد الدفع',
@@ -72,15 +75,16 @@ export function statusLabel(status: string | null | undefined): string {
 // Allowed status transitions.
 export const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   draft: ['pending_review', 'cancelled'],
-  pending_review: ['under_review', 'rejected', 'returned_for_correction', 'cancelled'],
-  under_review: ['approved', 'rejected', 'returned_for_correction'],
+  pending_review: ['under_review', 'rejected', 'needs_correction', 'cancelled'],
+  under_review: ['approved', 'rejected', 'needs_correction'],
+  needs_correction: ['pending_review'], // citizen can resubmit after editing
   approved: ['completed', 'rejected'],
   ready_for_pickup: ['completed'],
   completed: [],
   rejected: ['pending_review'], // citizen can resubmit after editing
-  returned_for_correction: ['pending_review'], // citizen can resubmit after editing
   cancelled: [],
   // Legacy transitions
+  returned_for_correction: ['pending_review'],
   awaiting_payment_confirmation: ['under_review', 'rejected', 'cancelled'],
   accepted: ['completed', 'rejected', 'cancelled'],
   fingerprint_done: ['ready_for_pickup', 'completed'],
@@ -108,7 +112,7 @@ export function actionToStatus(action: string): string | null {
     case 'issue':
       return 'completed'
     case 'return':
-      return 'returned_for_correction'
+      return 'needs_correction'
     case 'confirm_payment':
       return 'awaiting_payment_confirmation'
     case 'cancel':

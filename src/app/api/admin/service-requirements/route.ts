@@ -86,6 +86,16 @@ export async function GET(req: NextRequest) {
         }
       } catch { /* ignore */ }
     }
+    // Load submission method from settings table
+    let submissionMethod = code === 'ID-CARD' ? 'in_person_once' : 'in_person_once'
+    const { data: methodSetting } = await supabase
+      .from('settings')
+      .select('value')
+      .eq('key', `service_method:${serviceId}`)
+      .limit(1)
+    if (methodSetting && methodSetting.length > 0) {
+      submissionMethod = (methodSetting[0] as { value: string }).value
+    }
     // Fall back to seed defaults if no custom requirements saved
     if (Object.keys(docsPerType).length === 0 && code && DEFAULT_DOCS[code]) {
       docsPerType = DEFAULT_DOCS[code]
@@ -99,8 +109,10 @@ export async function GET(req: NextRequest) {
         price: service.price,
         durationDays: service.duration_days,
         code,
+        submissionMethod,
       },
       docsPerType,
+      submissionMethod,
     })
   })
 }
@@ -113,12 +125,14 @@ export async function PATCH(req: NextRequest) {
     if (!isAdminRole(me.role)) return jsonError('ممنوع - ليس لديك صلاحية', 403)
 
     const body = await req.json()
-    const { serviceId, description, price, durationDays, docsPerType } = body as {
+    const { serviceId, description, price, durationDays, docsPerType, submissionMethod, title } = body as {
       serviceId?: string
       description?: string
       price?: number
       durationDays?: number
       docsPerType?: Record<string, { key: string; label: string; required: boolean; note?: string }[]>
+      submissionMethod?: string
+      title?: string
     }
     if (!serviceId) return jsonError('حدد الخدمة', 400)
 
@@ -140,8 +154,9 @@ export async function PATCH(req: NextRequest) {
       if (!roleMatches) return jsonError('ممنوع - ليس لديك صلاحية على هذه الخدمة', 403)
     }
 
-    // Update service basic info (description, price, duration)
+    // Update service basic info (title, description, price, duration)
     const svcUpdate: Record<string, unknown> = {}
+    if (title !== undefined && title.trim()) svcUpdate.title = title.trim()
     if (description !== undefined) svcUpdate.description = description
     if (typeof price === 'number') svcUpdate.price = price
     if (typeof durationDays === 'number') svcUpdate.duration_days = durationDays
@@ -153,6 +168,21 @@ export async function PATCH(req: NextRequest) {
       if (svcErr) {
         console.error('service-requirements PATCH svc error:', svcErr.message)
         return jsonError('فشل تحديث الخدمة: ' + svcErr.message, 500)
+      }
+    }
+
+    // Save submission method to settings table
+    if (submissionMethod !== undefined && (submissionMethod === 'in_person_once' || submissionMethod === 'online_only')) {
+      const methodKey = `service_method:${serviceId}`
+      const { data: existingMethod } = await supabase
+        .from('settings')
+        .select('id')
+        .eq('key', methodKey)
+        .limit(1)
+      if (existingMethod && existingMethod.length > 0) {
+        await supabase.from('settings').update({ value: submissionMethod, updated_at: new Date().toISOString() }).eq('key', methodKey)
+      } else {
+        await supabase.from('settings').insert({ key: methodKey, value: submissionMethod })
       }
     }
 

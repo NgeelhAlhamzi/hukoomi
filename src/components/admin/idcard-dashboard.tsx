@@ -15,7 +15,7 @@ type Stats = {
   rejected: number
   ready_for_pickup: number
   completed: number
-  returned_for_correction: number
+  needs_correction: number
 }
 
 function StatCard({
@@ -58,7 +58,7 @@ function StatCard({
 export function IdCardDashboard() {
   const [stats, setStats] = useState<Stats>({
     total: 0, pending_review: 0, under_review: 0, approved: 0,
-    rejected: 0, ready_for_pickup: 0, completed: 0, returned_for_correction: 0,
+    rejected: 0, ready_for_pickup: 0, completed: 0, needs_correction: 0,
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -160,8 +160,8 @@ export function IdCardDashboard() {
           color="bg-red-100 border-red-300"
         />
         <StatCard
-          label="مرتجعة للتصحيح"
-          value={stats.returned_for_correction}
+          label="يطلب تعديل"
+          value={stats.needs_correction}
           loading={loading}
           icon={<RotateCcw className="size-5 text-primary" />}
           hint="تحتاج تصحيح"
