@@ -64,12 +64,8 @@ const EMPTY: FormValues = {
 type DocDef = { key: string; label: string; required: boolean; note?: string }
 
 function getDocsForTypeDefault(requestType: string): DocDef[] {
-  const common: DocDef[] = [
-    { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
-  ]
   if (requestType === 'أول مرة') {
     return [
-      ...common,
       { key: 'birthCertificate', label: 'شهادة الميلاد', required: true },
       { key: 'fatherIdCard', label: 'بطاقة الأب لمن بلغ 16', required: true },
       { key: 'reference', label: 'تعريف', required: true },
@@ -78,24 +74,21 @@ function getDocsForTypeDefault(requestType: string): DocDef[] {
   }
   if (requestType === 'تجديد') {
     return [
-      ...common,
       { key: 'oldIdCard', label: 'البطاقة القديمة', required: true },
     ]
   }
   if (requestType === 'بدل فاقد') {
     return [
-      ...common,
       { key: 'lossReport', label: 'بلاغ فقدان', required: true },
       { key: 'oldIdCard', label: 'البطاقة القديمة (إن وجدت)', required: false },
     ]
   }
   if (requestType === 'بدل تالف') {
     return [
-      ...common,
       { key: 'damagedIdCard', label: 'البطاقة التالفة', required: true },
     ]
   }
-  return common
+  return []
 }
 
 // === Image resizing helper ===
@@ -279,7 +272,7 @@ export function IdCardForm() {
             ...v,
             fullName: v.fullName || user.name || '',
             phone: v.phone || user.phone || '',
-            governorate: v.governorate || city || 'المكلا',
+            governorate: v.governorate || city || '',
           }))
         }
         // Check for existing draft
@@ -399,7 +392,7 @@ export function IdCardForm() {
       }
       const body: Record<string, unknown> = {
         serviceCode: 'ID-CARD',
-        city: values.governorate || city,
+        city: values.governorate || city || '',
         requestType,
         draft,
         formData,

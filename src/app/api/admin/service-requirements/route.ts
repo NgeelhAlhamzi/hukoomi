@@ -9,23 +9,21 @@ export const runtime = 'nodejs'
 // Default document requirements per service code + request type.
 const DEFAULT_DOCS: Record<string, Record<string, { key: string; label: string; required: boolean; note?: string }[]>> = {
   'ID-CARD': {
-    'إصدار أول مرة': [
-      { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
+    'أول مرة': [
       { key: 'birthCertificate', label: 'شهادة الميلاد', required: true },
-      { key: 'fatherIdCard', label: 'صورة بطاقة الأب', required: true },
-      { key: 'residenceProof', label: 'إثبات السكن', required: true, note: 'عقد إيجار أو تعريف سكني' },
+      { key: 'fatherIdCard', label: 'بطاقة الأب لمن بلغ 16', required: true },
+      { key: 'reference', label: 'تعريف', required: true },
+      { key: 'bloodType', label: 'فصيلة الدم', required: true },
     ],
     'تجديد': [
-      { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
-      { key: 'oldIdCard', label: 'صورة البطاقة القديمة', required: true },
+      { key: 'oldIdCard', label: 'البطاقة القديمة', required: true },
     ],
     'بدل فاقد': [
-      { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
-      { key: 'lossReport', label: 'بلاغ فقدان من الشرطة', required: true },
+      { key: 'lossReport', label: 'بلاغ فقدان', required: true },
+      { key: 'oldIdCard', label: 'البطاقة القديمة (إن وجدت)', required: false },
     ],
     'بدل تالف': [
-      { key: 'personalPhoto', label: 'صورة شخصية 4×6 خلفية بيضاء', required: true },
-      { key: 'damagedIdCard', label: 'صورة البطاقة التالفة', required: true },
+      { key: 'damagedIdCard', label: 'البطاقة التالفة', required: true },
     ],
   },
 }

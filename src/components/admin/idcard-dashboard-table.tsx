@@ -345,6 +345,7 @@ export function IdCardDashboardTable({ refreshKey = 0, onMutated }: Props) {
                 <TableHead className="font-semibold text-primary">اسم المواطن</TableHead>
                 <TableHead className="font-semibold text-primary">رقم التتبع</TableHead>
                 <TableHead className="font-semibold text-primary">الهاتف</TableHead>
+                <TableHead className="font-semibold text-primary">المدينة</TableHead>
                 <TableHead className="font-semibold text-primary">نوع الطلب</TableHead>
                 <TableHead className="font-semibold text-primary">الحالة</TableHead>
                 <TableHead className="font-semibold text-primary">الإجراءات</TableHead>
@@ -354,12 +355,12 @@ export function IdCardDashboardTable({ refreshKey = 0, onMutated }: Props) {
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={6}><Skeleton className="h-8 w-full" /></TableCell>
+                    <TableCell colSpan={7}><Skeleton className="h-8 w-full" /></TableCell>
                   </TableRow>
                 ))
               ) : requests.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                     <Inbox className="size-10 mx-auto mb-2 opacity-40" />
                     <div className="font-semibold">لا توجد طلبات مطابقة</div>
                   </TableCell>
@@ -370,6 +371,7 @@ export function IdCardDashboardTable({ refreshKey = 0, onMutated }: Props) {
                     <TableCell className="font-semibold text-primary">{r.citizenName}</TableCell>
                     <TableCell className="font-mono text-xs text-accent">{r.trackingNumber}</TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">{r.citizenPhone || '-'}</TableCell>
+                    <TableCell className="text-sm">{r.city || '-'}</TableCell>
                     <TableCell className="text-sm">{r.requestType || '-'}</TableCell>
                     <TableCell><StatusBadge status={r.status} /></TableCell>
                     <TableCell>

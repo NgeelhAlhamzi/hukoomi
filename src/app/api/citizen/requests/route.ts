@@ -139,7 +139,7 @@ export async function GET(req: NextRequest) {
           trackingNumber: r.tracking_number,
           serviceCode,
           serviceName: r.service_title || 'خدمة',
-          city: (formData.city as string) || (formData.governorate as string) || (formData.residenceGov as string) || 'المكلا',
+          city: (formData.city as string) || (formData.governorate as string) || (formData.addressGov as string) || '',
           status: r.status,
           progress: statusPercent(r.status),
           label: statusLabel(r.status),
