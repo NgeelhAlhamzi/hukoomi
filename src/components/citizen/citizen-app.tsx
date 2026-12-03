@@ -12,6 +12,11 @@ import { ServiceForm } from '@/components/citizen/service-form'
 import { PassportForm } from '@/components/citizen/passport-form'
 import { IdCardForm } from '@/components/citizen/idcard-form'
 import { LicenseForm } from '@/components/citizen/license-form'
+import { InquiryPage } from '@/components/citizen/inquiry-page'
+import { TrafficFinesPage } from '@/components/citizen/traffic-fines-page'
+import { BusinessForm } from '@/components/citizen/business-form'
+import { TaxForm } from '@/components/citizen/tax-form'
+import { ComplaintForm } from '@/components/citizen/complaint-form'
 import { RequestTracking } from '@/components/citizen/request-tracking'
 import { PaymentScreen } from '@/components/citizen/payment-screen'
 import { AboutPage } from '@/components/citizen/about-page'
@@ -49,6 +54,11 @@ export function CitizenApp({ user: _user }: Props) {
         {view === 'passport-form' && <PassportForm />}
         {view === 'idcard-form' && <IdCardForm />}
         {view === 'license-form' && <LicenseForm />}
+        {view === 'inquiry' && <InquiryPage />}
+        {view === 'traffic-fines' && <TrafficFinesPage />}
+        {view === 'business-form' && <BusinessForm />}
+        {view === 'tax-form' && <TaxForm />}
+        {view === 'complaint-form' && <ComplaintForm />}
         {view === 'tracking' && <RequestTracking />}
         {view === 'payment' && <PaymentScreen />}
         {view === 'notifications' && <CitizenNotifications />}

@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import type { SafeUserDTO } from '@/lib/types'
 
-export type CitizenView = 'home' | 'requests' | 'assistant' | 'wallet' | 'profile' | 'service-detail' | 'office' | 'offices' | 'payment' | 'tracking' | 'notifications' | 'about' | 'service-form' | 'passport-form' | 'idcard-form' | 'license-form' | 'complaints'
+export type CitizenView = 'home' | 'requests' | 'assistant' | 'wallet' | 'profile' | 'service-detail' | 'office' | 'offices' | 'payment' | 'tracking' | 'notifications' | 'about' | 'service-form' | 'passport-form' | 'idcard-form' | 'license-form' | 'complaints' | 'inquiry' | 'traffic-fines' | 'business-form' | 'tax-form' | 'complaint-form'
 export type AdminView = 'dashboard' | 'requests' | 'users' | 'offices' | 'services' | 'activity' | 'settings' | 'about' | 'complaints' | 'votes' | 'waitlist' | 'guests'
 
 type AppState = {

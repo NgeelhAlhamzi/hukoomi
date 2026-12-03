@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { normalizeArabic } from '@/lib/normalize'
-import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart, MessageSquareWarning, X } from 'lucide-react'
+import { Search, ChevronLeft, MapPin, BadgeCheck, Clock, FileSearch, ShieldAlert, Building2, ArrowLeft, Heart, MessageSquareWarning, X, Car, Store, Receipt, MessageSquare } from 'lucide-react'
 
 function TypeTag({ submissionMethod }: { submissionMethod?: string }) {
   // Show the submission method from DB: "الحضور مرة واحدة" or "أونلاين فقط"
@@ -267,6 +267,53 @@ export function CitizenHome() {
               </span>
             </span>
           </Button>
+        </div>
+      </section>
+
+      {/* Additional services — مخالفات، سجل تجاري، ضرائب، شكوى */}
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-primary">خدمات أخرى</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => setCitizenView('traffic-fines')}
+            className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border hover:border-accent hover:bg-accent/5 transition"
+          >
+            <span className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
+              <Car className="size-6 text-primary" />
+            </span>
+            <span className="text-sm font-bold text-primary">مخالفات مرور</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCitizenView('business-form')}
+            className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border hover:border-accent hover:bg-accent/5 transition"
+          >
+            <span className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
+              <Store className="size-6 text-primary" />
+            </span>
+            <span className="text-sm font-bold text-primary">سجل تجاري</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCitizenView('tax-form')}
+            className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border hover:border-accent hover:bg-accent/5 transition"
+          >
+            <span className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
+              <Receipt className="size-6 text-primary" />
+            </span>
+            <span className="text-sm font-bold text-primary">سداد الضرائب</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCitizenView('complaint-form')}
+            className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border hover:border-accent hover:bg-accent/5 transition"
+          >
+            <span className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
+              <MessageSquare className="size-6 text-primary" />
+            </span>
+            <span className="text-sm font-bold text-primary">شكوى أو اقتراح</span>
+          </button>
         </div>
       </section>
 
