@@ -23,6 +23,7 @@ import { UserManagement } from '@/components/admin/user-management'
 import { OfficeManagement } from '@/components/admin/office-management'
 import { ServiceManagement } from '@/components/admin/service-management'
 import { ServiceRequirementsEditor } from '@/components/admin/service-requirements-editor'
+import { NewServicePanel } from '@/components/admin/new-service-panel'
 import { ActivityLog } from '@/components/admin/activity-log'
 import { AdminSettings } from '@/components/admin/admin-settings'
 import { AdminAbout } from '@/components/admin/admin-about'
@@ -47,6 +48,10 @@ import {
   Inbox,
   ThumbsUp,
   Eye,
+  Car,
+  Store,
+  Receipt,
+  MessageSquare,
 } from 'lucide-react'
 
 type NavItem = {
@@ -78,6 +83,15 @@ const OTHER_NAV: NavItem[] = [
   { view: 'about', label: 'من نحن', icon: Shield },
 ]
 
+// Role-specific extra nav items for the new services
+const ROLE_SERVICE_NAV: Record<string, NavItem[]> = {
+  admin_traffic: [{ view: 'traffic-fines-admin' as AdminView, label: 'مخالفات المرور', icon: FileText }],
+  traffic: [{ view: 'traffic-fines-admin' as AdminView, label: 'مخالفات المرور', icon: FileText }],
+  admin_business: [{ view: 'business-admin' as AdminView, label: 'طلبات السجل التجاري', icon: FileText }],
+  business: [{ view: 'business-admin' as AdminView, label: 'طلبات السجل التجاري', icon: FileText }],
+  tax_admin: [{ view: 'tax-admin' as AdminView, label: 'طلبات الضرائب', icon: FileText }],
+}
+
 export function AdminApp() {
   const user = useAppStore((s) => s.user)
   const adminView = useAppStore((s) => s.adminView)
@@ -91,7 +105,14 @@ export function AdminApp() {
   // Normalize role so both 'passport' and 'admin_passport' work the same way.
   const role = canonicalRole(user?.role || '')
   const isGeneral = role === 'admin_general'
-  const navItems = isGeneral ? GENERAL_NAV : OTHER_NAV
+  // Build nav items: base nav + role-specific service nav
+  const roleKey = (user?.role || '').toLowerCase()
+  const extraNav = ROLE_SERVICE_NAV[roleKey] || ROLE_SERVICE_NAV[role] || []
+  // General admin sees complaints panel
+  const generalExtra: NavItem[] = isGeneral
+    ? [{ view: 'complaints-admin' as AdminView, label: 'الشكاوى والاقتراحات', icon: FileText }]
+    : []
+  const navItems = isGeneral ? [...GENERAL_NAV, ...generalExtra] : [...OTHER_NAV, ...extraNav]
   const roleLabel = ROLE_LABELS[role] || ROLE_LABELS[user?.role || ''] || 'أدمن'
 
   const dashboardContent = useMemo(() => {
@@ -141,6 +162,21 @@ export function AdminApp() {
     if (adminView === 'settings' && isGeneral) return <AdminSettings />
     if (adminView === 'activity' && isGeneral) return <ActivityLog />
     if (adminView === 'about') return <AdminAbout />
+
+    // New service panels
+    if (adminView === 'traffic-fines-admin') {
+      return <NewServicePanel serviceType="traffic_fine" title="مخالفات المرور" icon={<Car className="size-5 text-accent" />} />
+    }
+    if (adminView === 'business-admin') {
+      return <NewServicePanel serviceType="business" title="طلبات السجل التجاري" icon={<Store className="size-5 text-accent" />} />
+    }
+    if (adminView === 'tax-admin') {
+      return <NewServicePanel serviceType="tax" title="طلبات الضرائب" icon={<Receipt className="size-5 text-accent" />} />
+    }
+    if (adminView === 'complaints-admin') {
+      return <NewServicePanel serviceType="complaint" title="الشكاوى والاقتراحات" icon={<MessageSquare className="size-5 text-accent" />} />
+    }
+
     return dashboardContent
   }
 
