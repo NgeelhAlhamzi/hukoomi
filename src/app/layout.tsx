@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Amiri, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
+import { FetchInit } from "@/components/shared/fetch-init";
 
 const amiri = Amiri({
   variable: "--font-amiri",
@@ -37,6 +38,7 @@ export default function RootLayout({
       <body
         className={`${amiri.variable} ${ibm.variable} antialiased bg-background text-foreground min-h-screen`}
       >
+        <FetchInit />
         {children}
         <Toaster />
       </body>
