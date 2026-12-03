@@ -4,140 +4,33 @@ import { useCallback, useEffect, useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { AdminRequestsTable } from '@/components/admin/admin-requests-table'
-import { useAppStore } from '@/store/use-app-store'
-import type { RequestDTO } from '@/lib/types'
-import { Car, ShieldAlert, CheckCircle2 } from 'lucide-react'
+import { LicenseDashboardTable } from '@/components/admin/license-dashboard-table'
+import { Car, PackageCheck, CheckCircle2, Clock, XCircle, Eye, RotateCcw } from 'lucide-react'
 
 type Stats = {
-  newLicenses: number
-  pendingLicenses: number
-  trafficToday: number
-}
-
-function isToday(iso: string): boolean {
-  const date = new Date(iso)
-  const now = new Date()
-  return (
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
-  )
-}
-
-function computeStats(requests: RequestDTO[]): Stats {
-  const licenseReqs = requests.filter((r) => r.serviceCode === 'LICENSE')
-  const trafficReqs = requests.filter((r) => r.serviceCode === 'TRAFFIC')
-  return {
-    newLicenses: licenseReqs.filter((r) => r.status === 'reviewing').length,
-    pendingLicenses: licenseReqs.filter(
-      (r) => r.status === 'pending_fingerprint' || r.status === 'pending_payment_confirm'
-    ).length,
-    trafficToday: trafficReqs.filter((r) => r.status === 'completed' && isToday(r.createdAt)).length,
-  }
-}
-
-export function TrafficDashboard() {
-  const city = useAppStore((s) => s.city)
-  const [stats, setStats] = useState<Stats>({
-    newLicenses: 0,
-    pendingLicenses: 0,
-    trafficToday: 0,
-  })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [refreshKey, setRefreshKey] = useState(0)
-
-  const fetchStats = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const params = new URLSearchParams()
-      params.set('city', city || 'all')
-      params.set('status', 'all')
-      params.set('search', '')
-      const res = await fetch(`/api/admin/requests?${params.toString()}`)
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل تحميل الإحصائيات')
-      setStats(computeStats(data.requests || []))
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setLoading(false)
-    }
-  }, [city])
-
-  useEffect(() => {
-    fetchStats()
-  }, [fetchStats, refreshKey])
-
-  return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-lg sm:text-2xl font-bold text-primary flex items-center gap-2">
-          <Car className="size-5 sm:size-6 text-accent shrink-0" />
-          <span>لوحة أدمن المرور</span>
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-          إدارة رخص القيادة (LICENSE) ومخالفات المرور (TRAFFIC).
-        </p>
-      </div>
-
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription className="font-semibold">{error}</AlertDescription>
-        </Alert>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <StatCard
-          label="رخص جديدة"
-          value={stats.newLicenses}
-          loading={loading}
-          icon={<Car className="size-5 text-primary" />}
-          hint="رخص قيد المراجعة"
-        />
-        <StatCard
-          label="تجديد رخص"
-          value={stats.pendingLicenses}
-          loading={loading}
-          icon={<Car className="size-5 text-primary" />}
-          hint="رخص قيد المعالجة"
-        />
-        <StatCard
-          label="مخالفات اليوم"
-          value={stats.trafficToday}
-          loading={loading}
-          icon={<ShieldAlert className="size-5 text-primary" />}
-          hint="مخالفات مكتملة اليوم"
-        />
-      </div>
-
-      <AdminRequestsTable
-        title="طلبات المرور والرخص"
-        refreshKey={refreshKey}
-        onMutated={() => setRefreshKey((n) => n + 1)}
-      />
-    </div>
-  )
+  total: number
+  pending_review: number
+  under_review: number
+  approved: number
+  rejected: number
+  ready_for_pickup: number
+  completed: number
+  needs_correction: number
 }
 
 function StatCard({
-  label,
-  value,
-  loading,
-  icon,
-  hint,
+  label, value, loading, icon, hint, color,
 }: {
   label: string
   value: number
   loading: boolean
   icon: React.ReactNode
   hint?: string
+  color: string
 }) {
   return (
     <Card className="border-border shadow-sm bg-white">
-      <CardContent className="p-5 flex items-center justify-between gap-3">
+      <CardContent className="p-4 sm:p-5 flex items-center justify-between gap-3">
         <div className="min-w-0">
           {loading ? (
             <>
@@ -154,10 +47,133 @@ function StatCard({
             </>
           )}
         </div>
-        <div className="size-12 rounded-full bg-accent/20 border-2 border-accent flex items-center justify-center shrink-0">
+        <div className={`size-12 rounded-full border-2 flex items-center justify-center shrink-0 ${color}`}>
           {icon}
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+export function TrafficDashboard() {
+  const [stats, setStats] = useState<Stats>({
+    total: 0, pending_review: 0, under_review: 0, approved: 0,
+    rejected: 0, ready_for_pickup: 0, completed: 0, needs_correction: 0,
+  })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  const fetchStats = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch('/api/admin/license-stats')
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'فشل تحميل الإحصائيات')
+      setStats(data.stats)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchStats()
+  }, [fetchStats, refreshKey])
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-lg sm:text-2xl font-bold text-primary flex items-center gap-2">
+          <Car className="size-5 sm:size-6 text-accent shrink-0" />
+          <span>لوحة موظف المرور - رخص القيادة</span>
+        </h1>
+        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          إدارة طلبات رخص القيادة.
+        </p>
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription className="font-semibold">{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatCard
+          label="إجمالي الرخص"
+          value={stats.total}
+          loading={loading}
+          icon={<Car className="size-5 text-primary" />}
+          hint="كل الطلبات"
+          color="bg-accent/20 border-accent"
+        />
+        <StatCard
+          label="قيد المراجعة"
+          value={stats.pending_review}
+          loading={loading}
+          icon={<Clock className="size-5 text-primary" />}
+          hint="بانتظار المراجعة"
+          color="bg-yellow-100 border-yellow-300"
+        />
+        <StatCard
+          label="تحت المراجعة"
+          value={stats.under_review}
+          loading={loading}
+          icon={<Eye className="size-5 text-primary" />}
+          hint="يتم مراجعتها"
+          color="bg-blue-100 border-blue-300"
+        />
+        <StatCard
+          label="مقبولة"
+          value={stats.approved}
+          loading={loading}
+          icon={<CheckCircle2 className="size-5 text-primary" />}
+          hint="تم القبول"
+          color="bg-green-100 border-green-300"
+        />
+        <StatCard
+          label="جاهزة للاستلام"
+          value={stats.ready_for_pickup}
+          loading={loading}
+          icon={<PackageCheck className="size-5 text-primary" />}
+          hint="جاهزة للتسليم"
+          color="bg-teal-100 border-teal-300"
+        />
+        <StatCard
+          label="مكتملة"
+          value={stats.completed}
+          loading={loading}
+          icon={<CheckCircle2 className="size-5 text-primary" />}
+          hint="تم التسليم"
+          color="bg-green-100 border-green-300"
+        />
+        <StatCard
+          label="مرفوضة"
+          value={stats.rejected}
+          loading={loading}
+          icon={<XCircle className="size-5 text-primary" />}
+          hint="تم رفضها"
+          color="bg-red-100 border-red-300"
+        />
+        <StatCard
+          label="يطلب تعديل"
+          value={stats.needs_correction}
+          loading={loading}
+          icon={<RotateCcw className="size-5 text-primary" />}
+          hint="تحتاج تصحيح"
+          color="bg-orange-100 border-orange-300"
+        />
+      </div>
+
+      {/* Requests table with full workflow */}
+      <LicenseDashboardTable
+        refreshKey={refreshKey}
+        onMutated={() => setRefreshKey((n) => n + 1)}
+      />
+    </div>
   )
 }

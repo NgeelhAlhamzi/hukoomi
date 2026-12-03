@@ -11,6 +11,7 @@ import { ServiceDetail } from '@/components/citizen/service-detail'
 import { ServiceForm } from '@/components/citizen/service-form'
 import { PassportForm } from '@/components/citizen/passport-form'
 import { IdCardForm } from '@/components/citizen/idcard-form'
+import { LicenseForm } from '@/components/citizen/license-form'
 import { RequestTracking } from '@/components/citizen/request-tracking'
 import { PaymentScreen } from '@/components/citizen/payment-screen'
 import { AboutPage } from '@/components/citizen/about-page'
@@ -47,6 +48,7 @@ export function CitizenApp({ user: _user }: Props) {
         {view === 'service-form' && <ServiceForm />}
         {view === 'passport-form' && <PassportForm />}
         {view === 'idcard-form' && <IdCardForm />}
+        {view === 'license-form' && <LicenseForm />}
         {view === 'tracking' && <RequestTracking />}
         {view === 'payment' && <PaymentScreen />}
         {view === 'notifications' && <CitizenNotifications />}

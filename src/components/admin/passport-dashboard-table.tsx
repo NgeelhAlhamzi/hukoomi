@@ -24,8 +24,12 @@ import {
   Inbox, Clock, Download, ExternalLink, MessageSquare, ChevronLeft,
 } from 'lucide-react'
 
-// Passport service ID
-const PASSPORT_SERVICE_ID = 'aad74778-28a1-4129-bfdd-288d64ed4e15'
+// Passport service IDs — both the active service and the old (inactive) one.
+// Old passport requests (on a5a1075d) must still be visible to the passport admin.
+const PASSPORT_SERVICE_IDS = [
+  'aad74778-28a1-4129-bfdd-288d64ed4e15', // active passport service
+  'a5a1075d-f379-4eae-87c8-bd7e23a1200e', // old (inactive) passport service
+]
 
 type RequestRow = {
   id: string
@@ -124,9 +128,10 @@ export function PassportDashboardTable({ refreshKey = 0, onMutated }: Props) {
       const res = await fetch(`/api/admin/requests?${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'فشل تحميل الطلبات')
-      // Filter to passport service only — by exact service_id, not by title string
+      // Filter to passport service only — by exact service_id (both old and new),
+      // not by title string (title can be duplicated across services)
       const passportReqs = (data.requests || []).filter((r: RequestRow) =>
-        r.serviceId === PASSPORT_SERVICE_ID
+        PASSPORT_SERVICE_IDS.includes(r.serviceId)
       )
       setRequests(passportReqs)
     } catch (err) {
