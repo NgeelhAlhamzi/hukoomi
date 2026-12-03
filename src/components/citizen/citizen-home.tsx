@@ -179,49 +179,28 @@ export function CitizenHome() {
       <section className="space-y-3">
         <h2 className="text-base font-bold text-primary">خدمات سريعة</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Dialog open={trackOpen} onOpenChange={setTrackOpen}>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
-              onClick={() => setTrackOpen(true)}
-            >
-              <span className="flex items-center gap-3">
-                <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
-                  <FileSearch className="size-5 text-primary" />
-                </span>
-                <span className="text-right">
-                  <span className="block text-sm font-bold text-primary">استعلام عن طلب</span>
-                  <span className="block text-xs text-muted-foreground">أدخل رقم التتبع</span>
-                </span>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
+            onClick={() => setCitizenView('inquiry')}
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
+                <FileSearch className="size-5 text-primary" />
               </span>
-            </Button>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>استعلام عن طلب</DialogTitle>
-                <DialogDescription>أدخل رقم التتبع الذي حصلت عليه عند تقديم الطلب.</DialogDescription>
-              </DialogHeader>
-              <Input
-                value={trackingInput}
-                onChange={(e) => setTrackingInput(e.target.value)}
-                placeholder="مثال: PASS-AB12CD"
-                className="h-11"
-              />
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setTrackOpen(false)}>إلغاء</Button>
-                <Button onClick={submitTracking}>بحث</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+              <span className="text-right">
+                <span className="block text-sm font-bold text-primary">استعلام عن طلب</span>
+                <span className="block text-xs text-muted-foreground">أدخل رقم التتبع</span>
+              </span>
+            </span>
+          </Button>
 
           <Button
             type="button"
             variant="outline"
             className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
-            onClick={() => {
-              const traffic = services.find((s) => s.code === 'TRAFFIC')
-              if (traffic) selectService('TRAFFIC')
-            }}
+            onClick={() => setCitizenView('traffic-fines')}
           >
             <span className="flex items-center gap-3">
               <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
@@ -255,7 +234,7 @@ export function CitizenHome() {
             type="button"
             variant="outline"
             className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
-            onClick={() => setCitizenView('complaints')}
+            onClick={() => setCitizenView('complaint-form')}
           >
             <span className="flex items-center gap-3">
               <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
@@ -267,53 +246,6 @@ export function CitizenHome() {
               </span>
             </span>
           </Button>
-        </div>
-      </section>
-
-      {/* Additional services — مخالفات، سجل تجاري، ضرائب، شكوى */}
-      <section className="space-y-3">
-        <h2 className="text-base font-bold text-primary">خدمات أخرى</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <button
-            type="button"
-            onClick={() => setCitizenView('traffic-fines')}
-            className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border hover:border-accent hover:bg-accent/5 transition"
-          >
-            <span className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
-              <Car className="size-6 text-primary" />
-            </span>
-            <span className="text-sm font-bold text-primary">مخالفات مرور</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCitizenView('business-form')}
-            className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border hover:border-accent hover:bg-accent/5 transition"
-          >
-            <span className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
-              <Store className="size-6 text-primary" />
-            </span>
-            <span className="text-sm font-bold text-primary">سجل تجاري</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCitizenView('tax-form')}
-            className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border hover:border-accent hover:bg-accent/5 transition"
-          >
-            <span className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
-              <Receipt className="size-6 text-primary" />
-            </span>
-            <span className="text-sm font-bold text-primary">سداد الضرائب</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCitizenView('complaint-form')}
-            className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border hover:border-accent hover:bg-accent/5 transition"
-          >
-            <span className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
-              <MessageSquare className="size-6 text-primary" />
-            </span>
-            <span className="text-sm font-bold text-primary">شكوى أو اقتراح</span>
-          </button>
         </div>
       </section>
 
@@ -357,6 +289,32 @@ export function CitizenHome() {
                       </p>
                     </div>
                     <TypeTag submissionMethod={s.submissionMethod} />
+                  </button>
+                ))}
+                {/* Additional services — same style as DB services */}
+                {[
+                  { view: 'inquiry' as const, icon: FileSearch, name: 'استعلام عن طلب', duration: 'فوري', method: 'online_only' },
+                  { view: 'traffic-fines' as const, icon: Car, name: 'مخالفات مرور', duration: 'فوري', method: 'online_only' },
+                  { view: 'business-form' as const, icon: Store, name: 'سجل تجاري', duration: '10 أيام', method: 'in_person_once' },
+                  { view: 'tax-form' as const, icon: Receipt, name: 'سداد الضرائب', duration: 'فوري', method: 'online_only' },
+                  { view: 'complaint-form' as const, icon: MessageSquare, name: 'شكوى أو اقتراح', duration: 'حسب القسم', method: 'online_only' },
+                ].map((svc) => (
+                  <button
+                    key={svc.view}
+                    type="button"
+                    onClick={() => setCitizenView(svc.view)}
+                    className="w-full flex items-center gap-3 bg-primary/5 hover:bg-primary/10 rounded-xl p-3 transition-colors text-right"
+                  >
+                    <span className="flex items-center justify-center size-10 rounded-lg bg-primary shrink-0">
+                      <svc.icon className="size-5 text-accent" />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-sm text-primary leading-tight">{svc.name}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                        <Clock className="size-3" /> {svc.duration}
+                      </p>
+                    </div>
+                    <TypeTag submissionMethod={svc.method} />
                   </button>
                 ))}
               </div>
