@@ -40,22 +40,39 @@ export function LoginPageClient() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'رقم الجوال أو كلمة المرور غير صحيحة')
-      // Confirm session via /api/auth/me
+      // Store the token in localStorage as a fallback for environments
+      // where cookies are blocked (WebView, iframe, strict SameSite).
+      if (data.token) {
+        try { localStorage.setItem('hukoomi_token', data.token) } catch { /* ignore */ }
+      }
+      // Confirm session via /api/auth/me (send Bearer token as fallback)
+      let sessionConfirmed = false
       try {
-        const meRes = await fetch('/api/auth/me', { credentials: 'same-origin' })
+        const meRes = await fetch('/api/auth/me', {
+          credentials: 'same-origin',
+          headers: data.token ? { Authorization: `Bearer ${data.token}` } : {},
+        })
         if (meRes.ok) {
           const meData = await meRes.json()
           if (meData.user) {
+            sessionConfirmed = true
             toast({ title: 'تم الدخول بنجاح', description: `أهلاً، ${meData.user.full_name}` })
-            if (next) {
-              router.push(next)
-            } else {
-              window.location.href = roleToDashboardUrl(meData.user.role)
-            }
+            const target = next || roleToDashboardUrl(meData.user.role)
+            // Append token as query param so server-side dashboard pages can
+            // read it even when cookies are blocked (WebView / iframe).
+            window.location.href = data.token ? `${target}?token=${encodeURIComponent(data.token)}` : target
             return
           }
         }
       } catch { /* fall through */ }
+      // Even if /me failed (e.g., cookie blocked), trust the login response
+      // and redirect to the role-based dashboard with the token in the URL.
+      if (data.user) {
+        toast({ title: 'تم الدخول بنجاح', description: `أهلاً، ${data.user.full_name}` })
+        const target = data.redirect || roleToDashboardUrl(data.user.role)
+        window.location.href = data.token ? `${target}?token=${encodeURIComponent(data.token)}` : target
+        return
+      }
       window.location.href = '/'
     } catch (err) {
       setError((err as Error).message)

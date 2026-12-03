@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUserFromAnySource } from '@/lib/auth'
 import { AdminShell } from '@/components/shells/admin-shell'
 import { roleToDashboardUrl } from '@/lib/role-routing'
 
@@ -7,11 +7,16 @@ export const dynamic = 'force-dynamic'
 
 /**
  * /dashboard/idcard — landing page for admin_idcard (civil registry employee).
- * Server-side check: read the httpOnly session cookie, fetch the user,
- * and redirect to the correct dashboard if the role doesn't match.
+ * Server-side check: read the session token from cookie, Authorization header,
+ * or URL query param (fallback for WebView/iframe where cookies are blocked).
  */
-export default async function IdCardDashboardPage() {
-  const user = await getCurrentUser()
+export default async function IdCardDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string }>
+}) {
+  const params = await searchParams
+  const user = await getCurrentUserFromAnySource(params)
 
   if (!user) {
     redirect('/')

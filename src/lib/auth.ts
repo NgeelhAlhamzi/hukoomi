@@ -75,6 +75,74 @@ export async function getSessionCookie(): Promise<string | undefined> {
   return store.get(TOKEN_COOKIE)?.value
 }
 
+/**
+ * Read the Bearer token from the Authorization header (fallback when cookies
+ * are blocked by WebView / iframe / strict SameSite policies).
+ */
+async function getBearerToken(): Promise<string | undefined> {
+  try {
+    const h = await headers()
+    const auth = h.get('authorization') || ''
+    if (auth.toLowerCase().startsWith('bearer ')) {
+      return auth.slice(7).trim()
+    }
+  } catch { /* ignore */ }
+  return undefined
+}
+
+/**
+ * Get the session token from either the httpOnly cookie or the Authorization
+ * header. The header fallback ensures the app works in WebView / Preview
+ * environments where cookies are blocked.
+ */
+async function getSessionToken(): Promise<string | undefined> {
+  // 1) Try cookie first (preferred — httpOnly, secure)
+  const cookieToken = await getSessionCookie()
+  if (cookieToken) return cookieToken
+  // 2) Fall back to Authorization: Bearer header (for WebView / Preview)
+  return getBearerToken()
+}
+
+/**
+ * Get the session token from any available source: cookie, Authorization
+ * header, or URL query parameter. The query param fallback is used by
+ * dashboard pages when cookies are blocked (WebView / iframe).
+ */
+export async function getSessionTokenFromAnySource(searchParams?: { token?: string }): Promise<string | undefined> {
+  // 1) Try cookie
+  const cookieToken = await getSessionCookie()
+  if (cookieToken) return cookieToken
+  // 2) Try Authorization header
+  const bearer = await getBearerToken()
+  if (bearer) return bearer
+  // 3) Try URL query param (last resort for WebView / iframe)
+  if (searchParams?.token) return searchParams.token
+  return undefined
+}
+
+/**
+ * Get the current user from any token source (cookie, header, or query param).
+ * Used by dashboard pages that need to work even when cookies are blocked.
+ */
+export async function getCurrentUserFromAnySource(searchParams?: { token?: string }): Promise<SafeUser | null> {
+  const token = await getSessionTokenFromAnySource(searchParams)
+  const payload = verifySessionToken(token)
+  if (!payload) return null
+  const row = await fetchUserById(payload.sub)
+  if (!row) return null
+  if (row.is_active === false) return null
+  return {
+    id: row.id,
+    name: row.full_name,
+    phone: row.phone,
+    email: row.email,
+    username: row.username,
+    role: row.role,
+    status: 'active',
+    is_active: true,
+  }
+}
+
 // ===== Current user (from JWT + DB lookup) =====
 
 export type SafeUser = {
@@ -118,7 +186,7 @@ async function fetchUserById(userId: string) {
  * Returns null if: no cookie, invalid JWT, user not found, or is_active=false.
  */
 export async function getCurrentUser(): Promise<SafeUser | null> {
-  const token = await getSessionCookie()
+  const token = await getSessionToken()
   const payload = verifySessionToken(token)
   if (!payload) return null
   const row = await fetchUserById(payload.sub)
@@ -141,7 +209,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
  * so login can surface the right error message.
  */
 export async function getCurrentUserRaw(): Promise<SafeUser | null> {
-  const token = await getSessionCookie()
+  const token = await getSessionToken()
   const payload = verifySessionToken(token)
   if (!payload) return null
   const row = await fetchUserById(payload.sub)

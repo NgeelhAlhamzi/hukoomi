@@ -158,6 +158,8 @@ export async function POST(req: NextRequest) {
     else redirect = '/dashboard/citizen'
 
     // Never return password_hash — only the fields listed in the spec
+    // Return the token so the client can store it in localStorage as a fallback
+    // for environments where cookies are blocked (WebView, iframe, strict SameSite).
     return NextResponse.json({
       user: {
         id: userRow.id,
@@ -168,6 +170,7 @@ export async function POST(req: NextRequest) {
         email: userRow.email,
         role: userRow.role,
       },
+      token,
       redirect,
     })
   } catch (e) {
