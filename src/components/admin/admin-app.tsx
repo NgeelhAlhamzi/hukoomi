@@ -29,7 +29,6 @@ import { AdminSettings } from '@/components/admin/admin-settings'
 import { AdminAbout } from '@/components/admin/admin-about'
 import { ChangePasswordDialog } from '@/components/admin/change-password-dialog'
 import { WaitlistPanel } from '@/components/admin/waitlist-panel'
-import { ComplaintsPanel } from '@/components/admin/complaints-panel'
 import { VotesPanel } from '@/components/admin/votes-panel'
 import { GuestVisitorsPanel } from '@/components/admin/guest-visitors-panel'
 import { ThemeToggle } from '@/components/shared/theme-toggle'
@@ -64,7 +63,7 @@ const GENERAL_NAV: NavItem[] = [
   { view: 'dashboard', label: 'لوحة التحكم', icon: LayoutDashboard },
   { view: 'requests', label: 'الطلبات', icon: FileText },
   { view: 'waitlist', label: 'قائمة الانتظار', icon: UserCheck },
-  { view: 'complaints', label: 'الشكاوى والاقتراحات', icon: Inbox },
+  { view: 'complaints-admin', label: 'الشكاوى والاقتراحات', icon: Inbox },
   { view: 'votes', label: 'التصويت', icon: ThumbsUp },
   { view: 'guests', label: 'الزوار بدون تسجيل', icon: Eye },
   { view: 'users', label: 'إدارة المستخدمين', icon: Users },
@@ -108,11 +107,7 @@ export function AdminApp() {
   // Build nav items: base nav + role-specific service nav
   const roleKey = (user?.role || '').toLowerCase()
   const extraNav = ROLE_SERVICE_NAV[roleKey] || ROLE_SERVICE_NAV[role] || []
-  // General admin sees complaints panel
-  const generalExtra: NavItem[] = isGeneral
-    ? [{ view: 'complaints-admin' as AdminView, label: 'الشكاوى والاقتراحات', icon: FileText }]
-    : []
-  const navItems = isGeneral ? [...GENERAL_NAV, ...generalExtra] : [...OTHER_NAV, ...extraNav]
+  const navItems = isGeneral ? GENERAL_NAV : [...OTHER_NAV, ...extraNav]
   const roleLabel = ROLE_LABELS[role] || ROLE_LABELS[user?.role || ''] || 'أدمن'
 
   const dashboardContent = useMemo(() => {
@@ -144,7 +139,6 @@ export function AdminApp() {
     }
     if (adminView === 'users' && isGeneral) return <UserManagement />
     if (adminView === 'waitlist' && isGeneral) return <WaitlistPanel />
-    if (adminView === 'complaints' && isGeneral) return <ComplaintsPanel />
     if (adminView === 'votes' && isGeneral) return <VotesPanel />
     if (adminView === 'guests' && isGeneral) return <GuestVisitorsPanel />
     if (adminView === 'offices' && isGeneral) return <OfficeManagement />
