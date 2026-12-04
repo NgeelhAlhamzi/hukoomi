@@ -136,7 +136,7 @@ export function LoginPageClient() {
                 <button type="button" onClick={() => router.push('/login?forgot=1')} className="text-accent hover:underline flex items-center gap-1">
                   <KeyRound className="size-3.5" /> نسيت كلمة المرور؟
                 </button>
-                <button type="button" onClick={() => router.push('/register' + (next ? `?next=${encodeURIComponent(next)}` : ''))} className="text-accent hover:underline flex items-center gap-1">
+                <button type="button" onClick={() => window.location.href = '/register'} className="text-accent hover:underline flex items-center gap-1">
                   <UserPlus className="size-3.5" /> حساب جديد
                 </button>
               </div>

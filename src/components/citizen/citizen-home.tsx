@@ -85,7 +85,7 @@ export function CitizenHome() {
   const dbServicesForList = filtered.filter(s => CUSTOM_CODES.includes(s.code))
 
   // Section 1 "اش تبي تنجز اليوم؟" — always show the 3 core services (بطاقة، جواز، قيادة)
-  const featured = dbServicesForList.slice(0, 3)
+  const featured = services.filter(s => ['ID-CARD', 'PASSPORT', 'LICENSE'].includes(s.code)).slice(0, 3)
 
   const cityOffices = offices.filter((o) => o.city === city)
 
@@ -125,17 +125,74 @@ export function CitizenHome() {
         )}
       </div>
 
-      {/* No search results */}
-      {normalizedQuery && filtered.length === 0 && !loading && (
+      {/* Search results — show when user types */}
+      {normalizedQuery && !loading && (
         <Card className="bg-white">
-          <CardContent className="p-8 flex flex-col items-center text-center gap-3">
-            <span className="flex items-center justify-center size-14 rounded-full bg-secondary">
-              <FileSearch className="size-7 text-muted-foreground" />
-            </span>
-            <p className="font-bold text-primary">ما لقينا خدمة بهذا الاسم</p>
-            <Button variant="outline" size="sm" onClick={() => setSearch('')}>
-              عرض كل الخدمات
-            </Button>
+          <CardContent className="p-4 space-y-2">
+            <h2 className="text-sm font-bold text-primary">نتائج البحث</h2>
+            {(() => {
+              // Build unified search list: 6 services (3 DB + 3 custom)
+              const dbMatches = services.filter(s => ['ID-CARD', 'PASSPORT', 'LICENSE'].includes(s.code))
+                .filter(s => normalizeArabic(s.name || '').includes(normalizedQuery) || normalizeArabic(s.description || '').includes(normalizedQuery))
+                .map(s => ({
+                  key: s.code,
+                  name: s.name,
+                  duration: s.duration,
+                  method: s.submissionMethod,
+                  icon: null as React.ReactNode,
+                  onClick: () => selectService(s.code),
+                  iconName: s.iconName,
+                }))
+
+              const customServices = [
+                { key: 'traffic-fines', name: 'مخالفات مرور', duration: 'فوري', method: 'online_only', icon: ShieldAlert, view: 'traffic-fines' as const },
+                { key: 'business-form', name: 'سجل تجاري', duration: '10 أيام', method: 'in_person_once', icon: Store, view: 'business-form' as const },
+                { key: 'tax-form', name: 'سداد الضرائب', duration: 'فوري', method: 'online_only', icon: Receipt, view: 'tax-form' as const },
+              ]
+              const customMatches = customServices
+                .filter(s => normalizeArabic(s.name).includes(normalizedQuery))
+                .map(s => ({
+                  key: s.key,
+                  name: s.name,
+                  duration: s.duration,
+                  method: s.method,
+                  icon: <s.icon className="size-5 text-accent" /> as React.ReactNode,
+                  onClick: () => setCitizenView(s.view),
+                  iconName: null as string | null,
+                }))
+
+              const allMatches = [...dbMatches, ...customMatches]
+
+              if (allMatches.length === 0) {
+                return (
+                  <div className="text-center py-6">
+                    <FileSearch className="size-8 mx-auto text-muted-foreground opacity-40 mb-2" />
+                    <p className="font-bold text-primary">ما لقينا خدمة بهذا الاسم</p>
+                    <Button variant="outline" size="sm" className="mt-2" onClick={() => setSearch('')}>عرض كل الخدمات</Button>
+                  </div>
+                )
+              }
+
+              return allMatches.map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={m.onClick}
+                  className="w-full flex items-center gap-3 bg-primary/5 hover:bg-primary/10 rounded-xl p-3 transition-colors text-right"
+                >
+                  <span className="flex items-center justify-center size-10 rounded-lg bg-primary shrink-0">
+                    {m.icon || <ServiceIcon name={m.iconName!} className="size-5 text-accent" />}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold text-sm text-primary leading-tight">{m.name}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                      <Clock className="size-3" /> {m.duration}
+                    </p>
+                  </div>
+                  <TypeTag submissionMethod={m.method} />
+                </button>
+              ))
+            })()}
           </CardContent>
         </Card>
       )}
@@ -182,61 +239,10 @@ export function CitizenHome() {
         )}
       </section>
 
-      {/* Quick services — 5 only: مخالفات مرور، سجل تجاري، سداد الضرائب، استعلام عن طلب، شكوى أو اقتراح */}
+      {/* Quick services — 4 only: استعلام عن طلب، مخالفات، أقرب مكتب لي، شكوى أو اقتراح */}
       <section className="space-y-3">
         <h2 className="text-base font-bold text-primary">خدمات سريعة</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
-            onClick={() => setCitizenView('traffic-fines')}
-          >
-            <span className="flex items-center gap-3">
-              <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
-                <ShieldAlert className="size-5 text-primary" />
-              </span>
-              <span className="text-right">
-                <span className="block text-sm font-bold text-primary">مخالفات مرور</span>
-                <span className="block text-xs text-muted-foreground">استعلام عن المخالفات</span>
-              </span>
-            </span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
-            onClick={() => setCitizenView('business-form')}
-          >
-            <span className="flex items-center gap-3">
-              <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
-                <Store className="size-5 text-primary" />
-              </span>
-              <span className="text-right">
-                <span className="block text-sm font-bold text-primary">سجل تجاري</span>
-                <span className="block text-xs text-muted-foreground">تسجيل محل أو شركة</span>
-              </span>
-            </span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
-            onClick={() => setCitizenView('tax-form')}
-          >
-            <span className="flex items-center gap-3">
-              <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
-                <Receipt className="size-5 text-primary" />
-              </span>
-              <span className="text-right">
-                <span className="block text-sm font-bold text-primary">سداد الضرائب</span>
-                <span className="block text-xs text-muted-foreground">سداد ضريبة الدخل والمبيعات</span>
-              </span>
-            </span>
-          </Button>
-
           <Button
             type="button"
             variant="outline"
@@ -258,15 +264,15 @@ export function CitizenHome() {
             type="button"
             variant="outline"
             className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
-            onClick={() => setCitizenView('complaint-form')}
+            onClick={() => setCitizenView('traffic-fines')}
           >
             <span className="flex items-center gap-3">
               <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
-                <MessageSquareWarning className="size-5 text-primary" />
+                <ShieldAlert className="size-5 text-primary" />
               </span>
               <span className="text-right">
-                <span className="block text-sm font-bold text-primary">شكوى أو اقتراح</span>
-                <span className="block text-xs text-muted-foreground">صوتك يوصلنا بكل سرية</span>
+                <span className="block text-sm font-bold text-primary">مخالفات</span>
+                <span className="block text-xs text-muted-foreground">استعلام عن المخالفات</span>
               </span>
             </span>
           </Button>
@@ -284,6 +290,23 @@ export function CitizenHome() {
               <span className="text-right">
                 <span className="block text-sm font-bold text-primary">أقرب مكتب لي</span>
                 <span className="block text-xs text-muted-foreground">مكاتب {city}</span>
+              </span>
+            </span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
+            onClick={() => setCitizenView('complaint-form')}
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
+                <MessageSquareWarning className="size-5 text-primary" />
+              </span>
+              <span className="text-right">
+                <span className="block text-sm font-bold text-primary">قدم شكوى أو اقتراح</span>
+                <span className="block text-xs text-muted-foreground">صوتك يوصلنا بكل سرية</span>
               </span>
             </span>
           </Button>
@@ -314,7 +337,7 @@ export function CitizenHome() {
             ) : (
               <div className="space-y-2">
                 {/* 3 DB services: بطاقة شخصية، جواز سفر، رخصة قيادة */}
-                {dbServicesForList.map((s, i) => (
+                {services.filter(s => ['ID-CARD', 'PASSPORT', 'LICENSE'].includes(s.code)).map((s, i) => (
                   <button
                     key={s.code + '-' + i}
                     type="button"
@@ -333,14 +356,11 @@ export function CitizenHome() {
                     <TypeTag submissionMethod={s.submissionMethod} />
                   </button>
                 ))}
-                {/* 6 custom services: مخالفات مرور، سجل تجاري، سداد الضرائب، استعلام عن طلب، شكوى أو اقتراح، أقرب مكتب لي */}
+                {/* 3 custom services: مخالفات مرور، سجل تجاري، سداد الضرائب */}
                 {[
                   { view: 'traffic-fines' as const, icon: ShieldAlert, name: 'مخالفات مرور', duration: 'فوري', method: 'online_only' },
                   { view: 'business-form' as const, icon: Store, name: 'سجل تجاري', duration: '10 أيام', method: 'in_person_once' },
                   { view: 'tax-form' as const, icon: Receipt, name: 'سداد الضرائب', duration: 'فوري', method: 'online_only' },
-                  { view: 'inquiry' as const, icon: FileSearch, name: 'استعلام عن طلب', duration: 'فوري', method: 'online_only' },
-                  { view: 'complaint-form' as const, icon: MessageSquareWarning, name: 'شكوى أو اقتراح', duration: 'حسب القسم', method: 'online_only' },
-                  { view: 'offices' as const, icon: Building2, name: 'أقرب مكتب لي', duration: `مكاتب ${city}`, method: 'in_person_once' },
                 ].map((svc) => (
                   <button
                     key={svc.view}
