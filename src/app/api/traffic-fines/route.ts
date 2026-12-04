@@ -10,6 +10,8 @@ const TRAFFIC_SERVICE_ID = '68b99017-b3d3-46d0-852f-2bc0d48d8681'
 
 // GET — citizen searches fines by national_id or plate_number;
 //       admin sees all fines in their city
+// Filter by form_data.serviceType = 'traffic_fine' (NOT by service_id, since
+// complaints also share the same service_id placeholder)
 export async function GET(req: NextRequest) {
   return handleApiError(async () => {
     const me = await getCurrentUser()
@@ -22,13 +24,19 @@ export async function GET(req: NextRequest) {
       .from('applications')
       .select('id, tracking_number, status, notes, form_data, created_at, updated_at')
       .eq('service_id', TRAFFIC_SERVICE_ID)
-      .eq('service_title', 'مخالفة مرور')
       .order('created_at', { ascending: false })
 
     const { data, error } = await query.limit(200)
     if (error) return json({ fines: [] })
 
-    let fines = (data || []).map((r: Record<string, unknown>) => {
+    // Filter in memory: only rows where form_data.serviceType = 'traffic_fine'
+    // This excludes complaints that share the same service_id placeholder
+    let fines = (data || [])
+      .filter((r: Record<string, unknown>) => {
+        const fd = (r.form_data as Record<string, unknown>) || {}
+        return fd.serviceType === 'traffic_fine'
+      })
+      .map((r: Record<string, unknown>) => {
       const fd = (r.form_data as Record<string, unknown>) || {}
       return {
         id: r.id as string,
