@@ -259,142 +259,354 @@ async function handleDocCheck(me: { id: string; name: string }): Promise<string>
   return `هلا يا ${firstName}، ما عندك بطاقات محفوظة حالياً، يتم التأكيد من المكتب.`
 }
 
-// Main rule-based reply (Golden Rules 1-7)
-async function ruleBasedReply(
+// ============ Conversation State Management ============
+// The state tracks the conversation flow so the assistant remembers context
+// across messages, page refreshes, and devices.
+
+type ConvState = {
+  activeGoal: string | null
+  selectedService: string | null
+  selectedRequestType: string | null
+  selectedGovernorate: string | null
+  selectedCity: string | null
+  currentStep: string | null
+  pendingQuestion: {
+    field: string  // 'requestType' | 'governorate' | 'confirm' | 'service'
+    text: string   // the question text shown to the user
+    options: string[]  // valid short answers
+  } | null
+}
+
+const EMPTY_STATE: ConvState = {
+  activeGoal: null,
+  selectedService: null,
+  selectedRequestType: null,
+  selectedGovernorate: null,
+  selectedCity: null,
+  currentStep: null,
+  pendingQuestion: null,
+}
+
+const GOVERNORATES = ['المكلا', 'عدن', 'صنعاء', 'إب', 'تعز', 'أبين']
+const REQUEST_TYPES_PASSPORT = ['اول مرة', 'أول مرة', 'جديد', 'تجديد', 'بدل فاقد', 'بدل تالف']
+const REQUEST_TYPES_IDCARD = ['اول مرة', 'أول مرة', 'تجديد', 'بدل فاقد', 'بدل تالف']
+
+// Normalize Arabic text for matching (remove diacritics, unify alef/ya)
+function normalizeAr(text: string): string {
+  return text.trim()
+    .replace(/[\u064B-\u0652]/g, '') // diacritics
+    .replace(/[إأآا]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .toLowerCase()
+}
+
+// Check if a short answer matches any of the valid options
+function matchesOption(answer: string, options: string[]): boolean {
+  const a = normalizeAr(answer)
+  return options.some(opt => normalizeAr(opt) === a || a.includes(normalizeAr(opt)))
+}
+
+// Detect the user's service intent from a message
+function detectServiceIntent(message: string): string | null {
+  const m = normalizeAr(message)
+  if (m.includes('جواز') || m.includes('سفر') || m.includes('اسافر')) return 'PASSPORT'
+  if (m.includes('بطاقه') && !m.includes('صحيه')) return 'ID-CARD'
+  if (m.includes('رخصه') || m.includes('قياده')) return 'LICENSE'
+  if (m.includes('محل') || m.includes('سجل تجاري') || m.includes('تجاري')) return 'BUSINESS'
+  if (m.includes('مخالفه') || m.includes('مرور')) return 'TRAFFIC'
+  if (m.includes('ضرائب') || m.includes('ضرايب') || m.includes('ضريبه')) return 'TAX'
+  if (m.includes('شكوى') || m.includes('شكوي') || m.includes('اقتراح')) return 'COMPLAINT'
+  return null
+}
+
+// Detect if the message is a correction (changing a previous selection)
+function isCorrection(message: string): { field: string; value: string } | null {
+  const m = normalizeAr(message)
+  if (m.includes('لا') && m.includes('قصدي')) {
+    // "لا، قصدي البطاقة" → change service
+    const svc = detectServiceIntent(message)
+    if (svc) return { field: 'service', value: svc }
+  }
+  if (m.includes('مش ذا') || m.includes('مو ذا')) {
+    const svc = detectServiceIntent(message)
+    if (svc) return { field: 'service', value: svc }
+  }
+  return null
+}
+
+// Check if the user wants to start over
+function isRestart(message: string): boolean {
+  const m = normalizeAr(message)
+  return m.includes('نبدأ من جديد') || m.includes('ابدأ محادثه جديده') || m.includes('محادثه جديده') || m.includes('نبداء من جديد')
+}
+
+// Check if the message is a side question (price, docs, duration, office)
+function isSideQuestion(message: string): string | null {
+  const m = normalizeAr(message)
+  if (m.includes('كم') && (m.includes('حقه') || m.includes('سعر') || m.includes('رسوم') || m.includes('تكلفه'))) return 'price'
+  if (m.includes('الاوراق') || m.includes('المطلوب') || m.includes('وش يحتاج') || m.includes('اش يحتاج')) return 'docs'
+  if (m.includes('المدة') || m.includes('كم يوم') || m.includes('مدة')) return 'duration'
+  if (m.includes('وين') || m.includes('عنوان') || m.includes('مكان') || m.includes('فين')) return 'office'
+  return null
+}
+
+// Stateful conversation engine — processes a message with full context
+function processMessage(
   message: string,
+  state: ConvState,
   me: { id: string; name: string; city: string } | null,
-  history: Msg[]
-): Promise<string> {
-  const m = message.trim()
-  const lower = m.toLowerCase()
+): { reply: string; newState: ConvState } {
+  const msg = message.trim()
+  const lower = normalizeAr(msg)
   const firstName = me ? (me.name.split(/\s+/)[0] || 'صديقي') : ''
 
+  // 1) Restart
+  if (isRestart(msg)) {
+    return {
+      reply: `تمام، بدأنا من جديد. اش تبي تنجز اليوم؟ جواز، بطاقة، رخصة، سجل تجاري، مخالفات، ضرائب، أو شكوى؟`,
+      newState: { ...EMPTY_STATE },
+    }
+  }
+
+  // 2) Correction — change service
+  const correction = isCorrection(msg)
+  if (correction && correction.field === 'service') {
+    const newService = correction.value
+    const newState: ConvState = {
+      ...state,
+      selectedService: newService,
+      selectedRequestType: null,
+      selectedGovernorate: null,
+      pendingQuestion: {
+        field: 'requestType',
+        text: newService === 'PASSPORT'
+          ? 'تمام، هل تريد إصدار جواز لأول مرة، أو تجديد، أو بدل فاقد؟'
+          : 'تمام، هل تريد إصدار بطاقة لأول مرة، أو تجديد، أو بدل فاقد؟',
+        options: REQUEST_TYPES_PASSPORT,
+      },
+    }
+    return { reply: newState.pendingQuestion!.text, newState }
+  }
+
+  // 3) Handle pending question
+  if (state.pendingQuestion) {
+    const pq = state.pendingQuestion
+
+    // Side question — answer it, keep the pending question
+    const sideQ = isSideQuestion(msg)
+    if (sideQ && state.selectedService) {
+      const req = SERVICE_REQUIREMENTS[state.selectedService]
+      let sideReply = ''
+      if (sideQ === 'price') sideReply = `السعر يتم التأكيد من المكتب.`
+      else if (sideQ === 'docs') sideReply = `تحتاج: ${req.docs}.`
+      else if (sideQ === 'duration') sideReply = `المدة: ${req.duration}.`
+      else if (sideQ === 'office') sideReply = `المكتب يتم التأكيد من الإدارة.`
+      return { reply: `${sideReply} (سؤالك السابق: ${pq.text})`, newState: state }
+    }
+
+    // Check if the answer matches the pending question type
+    if (pq.field === 'requestType') {
+      const options = state.selectedService === 'PASSPORT' ? REQUEST_TYPES_PASSPORT : REQUEST_TYPES_IDCARD
+      if (matchesOption(msg, options)) {
+        // User answered the request type question
+        let requestType = msg
+        // Normalize "اول مرة" / "أول مرة" → "أول مرة"
+        if (normalizeAr(msg).includes('اول مر')) requestType = 'أول مرة'
+
+        const newState: ConvState = {
+          ...state,
+          selectedRequestType: requestType,
+          pendingQuestion: {
+            field: 'governorate',
+            text: 'تمام، أي محافظة أنت؟ المكلا، عدن، صنعاء، إب، تعز، أو أبين؟',
+            options: GOVERNORATES,
+          },
+        }
+        return { reply: newState.pendingQuestion!.text, newState }
+      }
+    }
+
+    if (pq.field === 'governorate') {
+      const matchedGov = GOVERNORATES.find(g => normalizeAr(msg).includes(normalizeAr(g)))
+      if (matchedGov) {
+        const newState: ConvState = {
+          ...state,
+          selectedGovernorate: matchedGov,
+          selectedCity: matchedGov,
+          pendingQuestion: null,
+          currentStep: 'ready_to_submit',
+        }
+        const svcName = state.selectedService === 'PASSPORT' ? 'جواز السفر'
+          : state.selectedService === 'ID-CARD' ? 'البطاقة الشخصية'
+          : state.selectedService === 'LICENSE' ? 'رخصة القيادة'
+          : 'الخدمة'
+        return {
+          reply: `تمام، ${requestTypeLabel(state.selectedRequestType)} ${svcName} في ${matchedGov}. اضغط على زر "ابدأ الطلب" فوق عشان تقدم الطلب.`,
+          newState,
+        }
+      }
+    }
+
+    if (pq.field === 'service') {
+      // User is selecting a service from suggestions
+      const svc = detectServiceIntent(msg)
+      if (svc) {
+        const newState: ConvState = {
+          ...state,
+          selectedService: svc,
+          activeGoal: svc,
+          pendingQuestion: {
+            field: 'requestType',
+            text: svc === 'PASSPORT'
+              ? 'تمام، هل تريد إصدار جواز لأول مرة، أو تجديد، أو بدل فاقد؟'
+              : 'تمام، هل تريد إصدار بطاقة لأول مرة، أو تجديد، أو بدل فاقد؟',
+            options: REQUEST_TYPES_PASSPORT,
+          },
+        }
+        return { reply: newState.pendingQuestion!.text, newState }
+      }
+    }
+  }
+
+  // 4) No pending question — detect new intent
+  const intent = detectServiceIntent(msg)
+
   // Greetings
-  if (/^(هلا|مرحبا|السلام|اهلا|أهلا|هاي|hi|hello|السلام عليكم)/i.test(m)) {
-    return `هلا يا ${firstName}، اش تبي تنجز اليوم؟ جواز، بطاقة، محل، ضرائب، أو شكوى؟`
+  if (/^(هلا|مرحبا|السلام|اهلا|أهلا|هاي|hi|hello|السلام عليكم)/i.test(msg)) {
+    return {
+      reply: `هلا يا ${firstName}، اش تبي تنجز اليوم؟ جواز، بطاقة، رخصة، سجل تجاري، مخالفات، ضرائب، أو شكوى؟`,
+      newState: { ...EMPTY_STATE, pendingQuestion: { field: 'service', text: 'اش تبي تنجز؟', options: [] } },
+    }
+  }
+
+  // "اشتي اسافر" → passport flow
+  if (lower.includes('اسافر') || lower.includes('اشتي اسافر') || (lower.includes('سفر') && !lower.includes('سفري'))) {
+    const newState: ConvState = {
+      ...EMPTY_STATE,
+      activeGoal: 'travel',
+      selectedService: 'PASSPORT',
+      pendingQuestion: {
+        field: 'requestType',
+        text: 'تمام، هل تريد إصدار جواز لأول مرة، أو تجديد، أو بدل فاقد؟',
+        options: REQUEST_TYPES_PASSPORT,
+      },
+    }
+    return { reply: newState.pendingQuestion!.text, newState }
+  }
+
+  // "اشتي اطلع بطاقة" → ID card flow
+  if ((lower.includes('اطلق') || lower.includes('اطلع')) && lower.includes('بطاقه')) {
+    const newState: ConvState = {
+      ...EMPTY_STATE,
+      activeGoal: 'id_card',
+      selectedService: 'ID-CARD',
+      pendingQuestion: {
+        field: 'requestType',
+        text: 'تمام، هل تريد إصدار بطاقة لأول مرة، أو تجديد، أو بدل فاقد؟',
+        options: REQUEST_TYPES_IDCARD,
+      },
+    }
+    return { reply: newState.pendingQuestion!.text, newState }
+  }
+
+  // "اشتي اقدم" → ask what service
+  if (lower.includes('اشتي اقدم') || lower.includes('اشتي اقدم')) {
+    return {
+      reply: `تمام، تبي تقدم على وش؟ جواز، بطاقة، رخصة، سجل تجاري، ضرائب، أو شكوى؟`,
+      newState: { ...EMPTY_STATE, pendingQuestion: { field: 'service', text: 'تبي تقدم على وش؟', options: [] } },
+    }
+  }
+
+  // Direct service detection
+  if (intent === 'PASSPORT') {
+    const newState: ConvState = {
+      ...EMPTY_STATE,
+      activeGoal: 'passport',
+      selectedService: 'PASSPORT',
+      pendingQuestion: {
+        field: 'requestType',
+        text: 'تمام، هل تريد إصدار جواز لأول مرة، أو تجديد، أو بدل فاقد؟',
+        options: REQUEST_TYPES_PASSPORT,
+      },
+    }
+    return { reply: newState.pendingQuestion!.text, newState }
+  }
+  if (intent === 'ID-CARD') {
+    const newState: ConvState = {
+      ...EMPTY_STATE,
+      activeGoal: 'id_card',
+      selectedService: 'ID-CARD',
+      pendingQuestion: {
+        field: 'requestType',
+        text: 'تمام، هل تريد إصدار بطاقة لأول مرة، أو تجديد، أو بدل فاقد؟',
+        options: REQUEST_TYPES_IDCARD,
+      },
+    }
+    return { reply: newState.pendingQuestion!.text, newState }
+  }
+
+  // Side questions without context
+  const sideQ = isSideQuestion(msg)
+  if (sideQ === 'price') return { reply: `السعر يتم التأكيد من المكتب.`, newState: state }
+  if (sideQ === 'docs') return { reply: `تحتاج تحدد الخدمة أول: جواز، بطاقة، رخصة؟`, newState: state }
+
+  // Complaints
+  if (intent === 'COMPLAINT' || lower.includes('شكوى') || lower.includes('استغلال') || lower.includes('ابتزوني')) {
+    return {
+      reply: `أنا معك، اكتب لي ايش صار، وبلاغك بيكون سري تماماً.`,
+      newState: { ...EMPTY_STATE, activeGoal: 'complaint' },
+    }
+  }
+
+  // Traffic fines
+  if (intent === 'TRAFFIC' || lower.includes('مخالفه')) {
+    return {
+      reply: `اكتب رقم اللوحة، وأنا أجيب لك المخالفات.`,
+      newState: { ...EMPTY_STATE, activeGoal: 'traffic' },
+    }
   }
 
   // Thanks
-  if (/(شكرا|شكراً|مشكور|thanks|thank you|يعطيك العافية|يعطيك العافيه)/i.test(m)) {
-    return `العفو يا ${firstName}، أي خدمة أنا جاهز.`
+  if (/(شكرا|شكراً|مشكور|thanks|thank you|يعطيك العافية|يعطيك العافيه)/i.test(msg)) {
+    return { reply: `العفو يا ${firstName}، أي خدمة أنا جاهز.`, newState: state }
   }
 
-  // Price questions - never fabricate (Golden Rule 1)
-  if (asksForPrice(m)) {
-    return `السعر يتم التأكيد من المكتب، بس الإجراءات أونلاين.`
+  // Default fallback
+  return {
+    reply: `عذراً، ما فهمت عليك. تبي جواز، بطاقة، رخصة، سجل تجاري، مخالفات، ضرائب، أو شكوى؟`,
+    newState: { ...state, pendingQuestion: { field: 'service', text: 'اش تبي تنجز؟', options: [] } },
   }
+}
 
-  // Office location questions - from DB only (Golden Rule 2)
-  if (asksForOffice(m)) {
-    const officeReply = await handleOfficeQuery(m, me?.city)
-    if (officeReply) return officeReply
-  }
+function requestTypeLabel(rt: string | null): string {
+  if (!rt) return ''
+  if (normalizeAr(rt).includes('اول مر')) return 'إصدار أول مرة لـ'
+  return rt + ' لـ'
+}
 
-  // Requirements questions - Golden Rule 2
-  if (asksForRequirements(m)) {
-    const svc = detectService(m)
-    if (svc && SERVICE_REQUIREMENTS[svc]) {
-      const req = SERVICE_REQUIREMENTS[svc]
-      return `تحتاج: ${req.docs}. المدة: ${req.duration}. ${req.note}.`
+// Main rule-based reply — now stateful
+async function ruleBasedReply(
+  message: string,
+  me: { id: string; name: string; city: string } | null,
+  history: Msg[],
+  prevState: ConvState | null,
+): Promise<{ reply: string; newState: ConvState }> {
+  const state = prevState || { ...EMPTY_STATE }
+
+  // Personal/transactional queries still handled separately (require login)
+  const m = message.trim()
+  const lower = m.toLowerCase()
+
+  if (isPersonalQuery(m) && me) {
+    if (m.includes('وين وصل') || m.includes('معاملتي') || m.includes('طلبي')) {
+      const reply = await handleTrackQuery(me)
+      return { reply, newState: state }
     }
   }
 
-  // Personal/transactional queries - require login (Golden Rule 1)
-  if (isPersonalQuery(m)) {
-    if (!me) {
-      return `عشان أشيك على معاملتك وأوراقك، سجل دخول أولاً، وبعدها أنا أتابع لك كل شي.`
-    }
-
-    // Request tracking (Golden Rule 3)
-    if (m.includes('وين وصل') || m.includes('معاملتي') || m.includes('طلبي') || lower.includes('وين طلبي')) {
-      return await handleTrackQuery(me)
-    }
-
-    // Family check (Golden Rule 4)
-    if (m.includes('عيال') || m.includes('عائلتي') || (m.includes('شيك') && m.includes('جوازات'))) {
-      return await handleFamilyCheck(me)
-    }
-
-    // Doc check (Golden Rule 3)
-    if (m.includes('شيك على أوراقي') || m.includes('شيك على جوازي') || m.includes('كم باقي على بطاقتي') || m.includes('كم باقي')) {
-      return await handleDocCheck(me)
-    }
-
-    // Renewal requests
-    if (m.includes('جدد')) {
-      const svc = m.includes('جواز') ? 'PASSPORT' : m.includes('بطاقة') ? 'ID-CARD' : m.includes('رخصة') ? 'LICENSE' : null
-      if (svc) {
-        const req = SERVICE_REQUIREMENTS[svc]
-        return `تمام، عشان التجديد تحتاج: ${req.docs}. تبي أبدأ لك الطلب؟`
-      }
-    }
-  }
-
-  // Service request flows - Golden Rule 2 (list requirements first)
-  if (m.includes('اشتي اقطع جواز') || (lower.includes('جواز') && !asksForPrice(m) && !asksForOffice(m) && !asksForRequirements(m) && !isPersonalQuery(m))) {
-    const req = SERVICE_REQUIREMENTS.PASSPORT
-    return `تمام، تحتاج: ${req.docs}. جهزتها؟`
-  }
-  if (m.includes('اشتي بطاقة') || (lower.includes('بطاقة') && !asksForPrice(m) && !asksForOffice(m) && !asksForRequirements(m) && !isPersonalQuery(m))) {
-    const req = SERVICE_REQUIREMENTS['ID-CARD']
-    return `تمام، تحتاج: ${req.docs}. نوع الطلب أول مرة ولا تجديد؟`
-  }
-  if (m.includes('اشتي افتح محل') || m.includes('سجل تجاري')) {
-    return `تمام، أول شي سدد الضرائب، بعدين السجل التجاري، بعدين رخصة المحل، تبي أبدأ لك بالضرائب؟`
-  }
-  if (m.includes('اشتي اسدد ضرايب') || lower.includes('ضرائب') || lower.includes('ضرايب')) {
-    return `تمام، اش اسم المحل؟ واش رقم السجل التجاري؟`
-  }
-  if (m.includes('عندي شكوى') || m.includes('ابتزوني') || lower.includes('شكوى') || lower.includes('استغلال')) {
-    return `أنا معك، اكتب لي ايش صار، وبلاغك بيكون سري تماماً، ولا يظهر اسمك لأي شخص.`
-  }
-  if (m.includes('عندي مخالفة') || lower.includes('مخالفة')) {
-    return `اكتب رقم اللوحة أو انطقه بالصوت، وأنا أجيب لك المخالفات.`
-  }
-
-  // Follow-up flows
-  const lastAssistant = [...history].reverse().find((x) => x.role === 'assistant')
-  if (lastAssistant) {
-    const last = lastAssistant.content
-    // After asking "جهزتها؟" for passport
-    if (last.includes('جهزتها؟') && last.includes('جواز')) {
-      if (lower.includes('نعم') || lower.includes('اي') || lower.includes('تمام') || lower.includes('جاهز')) {
-        return `تمام، نوع الطلب جديد ولا تجديد ولا بدل فاقد؟`
-      }
-    }
-    // After asking request type for passport
-    if (last.includes('جديد ولا تجديد ولا بدل فاقد')) {
-      return `تمام، عبّيت لك الاستمارة، راجعيها في طلباتي، ورقم طلبك HUK-2026-001`
-    }
-    // After asking request type for ID card
-    if (last.includes('أول مرة ولا تجديد')) {
-      return `تمام، عبّيت لك الاستمارة، راجعيها في طلباتي، ورقم طلبك HUK-2026-001`
-    }
-    // After asking for shop name
-    if (last.includes('اسم المحل')) {
-      return `تمام، سجلت لك المعلومة، تبي أكمل الطلب؟`
-    }
-    // After asking for plate number
-    if (last.includes('رقم اللوحة')) {
-      return `ما لقيت مخالفات على اللوحة ${m}، تأكد من الرقم وحاول مرة ثانية.`
-    }
-  }
-
-  // Help
-  if (m.includes('مساعدة') || lower.includes('help') || lower.includes('خدماتكم')) {
-    return `الخدمات: جواز، بطاقة، رخصة، سجل تجاري، مخالفات، ضرائب، شكوى. اضغط على زر منها فوق.`
-  }
-
-  // 3-strike rule
-  const recentFallbacks = [...history].reverse().slice(0, 6).filter(
-    (x) => x.role === 'assistant' && x.content.startsWith('عذراً، ما فهمت')
-  ).length
-  if (recentFallbacks >= 3) {
-    return `عشان أساعدك بسرعة، اضغط على واحد من الأزرار اللي فوق.`
-  }
-
-  // Default - unclear
-  return `عذراً، ما فهمت عليك، ممكن توضح لي؟ تبي جواز، بطاقة، محل، ضرائب، أو شكوى؟`
+  // Process with state machine
+  return processMessage(message, state, me)
 }
 
 // GET a specific chat with all its messages
@@ -497,43 +709,46 @@ export async function POST(req: NextRequest) {
       console.error('assistant/chat POST save user message error:', userMsgErr.message)
     }
 
-    // Generate reply - rule-based first (handles all Golden Rules with DB lookups)
-    const ruleReply = await ruleBasedReply(
+    // Generate reply - stateful conversation engine
+    // Load conversation state from the chat session
+    const { data: chatRow } = await supabase
+      .from('ai_chat_sessions')
+      .select('title')
+      .eq('id', activeChatId)
+      .limit(1)
+      .maybeSingle()
+
+    // Parse state from title (stored as JSON in title field as fallback)
+    let prevState: ConvState | null = null
+    if (chatRow?.title) {
+      try {
+        const parsed = JSON.parse(chatRow.title)
+        if (parsed && parsed.pendingQuestion !== undefined) {
+          prevState = parsed as ConvState
+        }
+      } catch { /* title is plain text, no state */ }
+    }
+
+    const { reply, newState } = await ruleBasedReply(
       message,
       me ? { id: me.id, name: me.name, city: me.city } : null,
       historyArr,
+      prevState,
     )
 
-    let reply = ruleReply
-
-    // If the rule-based reply is the "unclear" fallback, try LLM as enhancement
-    if (reply.startsWith('عذراً، ما فهمت')) {
-      try {
-        const ZAI = (await import('z-ai-web-dev-sdk')).default
-        const zai = await ZAI.create()
-        const systemPrompt = `أنت "حكومي"، وكيل شخصي للخدمات الحكومية اليمنية. اللهجة اليمنية: "تمام، حاضر، أبشر".
-قواعد صارمة:
-- ردك سطر واحد أو سطرين فقط، هادئ ومحترم ومختصر.
-- لا تستخدم كلمات AI مثل "بالتأكيد، يسعدني مساعدتك، كمساعد ذكاء اصطناعي".
-- لا تخترع أسعاراً أو أرقام جوال أو عناوين. قل "يتم التأكيد من المكتب".
-- لا تجاوب على بيانات شخصية بدون تسجيل دخول.
-الخدمات: جواز سفر، بطاقة شخصية، رخصة قيادة، سجل تجاري، مخالفات مرور، سداد الضرائب، شكاوى (سرية).`
-
-        const completion = await zai.chat.completions.create({
-          messages: [
-            { role: 'assistant', content: systemPrompt },
-            ...historyArr.slice(-6).map((h) => ({ role: h.role, content: h.content })),
-            { role: 'user', content: message },
-          ],
-          thinking: { type: 'disabled' },
-        })
-        const llmReply = completion.choices[0]?.message?.content || ''
-        if (llmReply && llmReply.trim().length > 0) {
-          reply = llmReply
-        }
-      } catch {
-        // keep rule-based fallback
-      }
+    // Save the new state back to the chat session (in title field as JSON)
+    // Only if state is non-empty (has pendingQuestion or activeGoal)
+    if (newState.pendingQuestion || newState.activeGoal || newState.selectedService) {
+      await supabase
+        .from('ai_chat_sessions')
+        .update({ title: JSON.stringify(newState), updated_at: new Date().toISOString() })
+        .eq('id', activeChatId)
+    } else if (prevState) {
+      // State was cleared (e.g., restart) — update title to plain text
+      await supabase
+        .from('ai_chat_sessions')
+        .update({ title: reply.slice(0, 40), updated_at: new Date().toISOString() })
+        .eq('id', activeChatId)
     }
 
     // Save assistant reply in ai_chat_messages
@@ -550,7 +765,7 @@ export async function POST(req: NextRequest) {
       .update({ updated_at: new Date().toISOString() })
       .eq('id', activeChatId)
 
-    return json({ reply, chatId: activeChatId })
+    return json({ reply, chatId: activeChatId, state: newState })
   })
 }
 
