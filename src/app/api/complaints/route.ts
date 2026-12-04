@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     let query = supabase
       .from('applications')
       .select('id, tracking_number, user_id, status, notes, form_data, created_at, updated_at')
-      .like('service_title', '%شكوى%')
+      .eq('service_title', 'شكوى أو اقتراح')
       .order('created_at', { ascending: false })
 
     if (!isAdminRole(me.role)) {

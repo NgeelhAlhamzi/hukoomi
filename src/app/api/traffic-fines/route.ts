@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
       .from('applications')
       .select('id, tracking_number, status, notes, form_data, created_at, updated_at')
       .eq('service_id', TRAFFIC_SERVICE_ID)
+      .eq('service_title', 'مخالفة مرور')
       .order('created_at', { ascending: false })
 
     const { data, error } = await query.limit(200)
