@@ -127,7 +127,10 @@ export function RequestTracking() {
         body: JSON.stringify({ requestId: request.id, action: 'message', message: msgText.trim() }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل الإرسال')
+      if (!res.ok) {
+        console.error('sendMessage error:', res.status, data)
+        throw new Error(data.error || 'فشل الإرسال')
+      }
       setMessages((prev) => [
         ...prev,
         {
@@ -140,6 +143,7 @@ export function RequestTracking() {
       setMsgText('')
       toast({ title: 'تم إرسال رسالتك', description: 'سيتم الرد عليك قريباً.' })
     } catch (e) {
+      console.error('sendMessage exception:', e)
       toast({ title: 'خطأ', description: (e as Error).message, variant: 'destructive' })
     } finally {
       setSending(false)

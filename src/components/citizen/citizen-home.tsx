@@ -270,6 +270,23 @@ export function CitizenHome() {
               </span>
             </span>
           </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto py-4 justify-start bg-white border-primary/20 hover:border-accent hover:bg-accent/5"
+            onClick={() => setCitizenView('offices')}
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
+                <Building2 className="size-5 text-primary" />
+              </span>
+              <span className="text-right">
+                <span className="block text-sm font-bold text-primary">أقرب مكتب لي</span>
+                <span className="block text-xs text-muted-foreground">مكاتب {city}</span>
+              </span>
+            </span>
+          </Button>
         </div>
       </section>
 
@@ -316,13 +333,14 @@ export function CitizenHome() {
                     <TypeTag submissionMethod={s.submissionMethod} />
                   </button>
                 ))}
-                {/* 5 custom services: مخالفات مرور، سجل تجاري، سداد الضرائب، استعلام عن طلب، شكوى أو اقتراح */}
+                {/* 6 custom services: مخالفات مرور، سجل تجاري، سداد الضرائب، استعلام عن طلب، شكوى أو اقتراح، أقرب مكتب لي */}
                 {[
                   { view: 'traffic-fines' as const, icon: ShieldAlert, name: 'مخالفات مرور', duration: 'فوري', method: 'online_only' },
                   { view: 'business-form' as const, icon: Store, name: 'سجل تجاري', duration: '10 أيام', method: 'in_person_once' },
                   { view: 'tax-form' as const, icon: Receipt, name: 'سداد الضرائب', duration: 'فوري', method: 'online_only' },
                   { view: 'inquiry' as const, icon: FileSearch, name: 'استعلام عن طلب', duration: 'فوري', method: 'online_only' },
                   { view: 'complaint-form' as const, icon: MessageSquareWarning, name: 'شكوى أو اقتراح', duration: 'حسب القسم', method: 'online_only' },
+                  { view: 'offices' as const, icon: Building2, name: 'أقرب مكتب لي', duration: `مكاتب ${city}`, method: 'in_person_once' },
                 ].map((svc) => (
                   <button
                     key={svc.view}

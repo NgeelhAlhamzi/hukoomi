@@ -415,8 +415,8 @@ export async function PATCH(req: NextRequest) {
     const me = await getCurrentUser()
     if (!me) return jsonError('غير مصرح', 401)
     const body = await req.json()
-    const { requestId, action, paymentMethod, receiptUrl } = body as {
-      requestId?: string; action?: string; paymentMethod?: string; receiptUrl?: string
+    const { requestId, action, paymentMethod, receiptUrl, message } = body as {
+      requestId?: string; action?: string; paymentMethod?: string; receiptUrl?: string; message?: string
     }
     if (!requestId || !action) return jsonError('حدد الطلب والإجراء')
 
@@ -515,6 +515,27 @@ export async function PATCH(req: NextRequest) {
       const result = await changeStatus(requestId, 'pending_review' as AppStatus, 'أعاد المواطن إرسال الطلب بعد التعديل', me.id)
       if (!result.ok) return jsonError(result.error, result.status || 500)
       return json({ ok: true, status: result.status, progress: result.progress, label: result.label, trackingNumber: row.tracking_number })
+    }
+
+    // Handle "message" action — citizen sends a message to admin about this request
+    // The message is stored in support_messages, linked to the application via tracking_number
+    if (action === 'message') {
+      if (!message || !message.trim()) return jsonError('اكتب الرسالة')
+      try {
+        const { error: msgErr } = await supabase.from('support_messages').insert({
+          user_id: me.id,
+          message: `رسالة من المواطن بخصوص طلب ${row.tracking_number}: ${message.trim()}`,
+          reply: null,
+        })
+        if (msgErr) {
+          console.error('support_messages insert error (citizen):', msgErr.message)
+          return jsonError('فشل إرسال الرسالة: ' + msgErr.message, 500)
+        }
+      } catch (e) {
+        console.error('support_messages insert exception (citizen):', e)
+        return jsonError('فشل إرسال الرسالة', 500)
+      }
+      return json({ ok: true })
     }
 
     return jsonError('إجراء غير معروف')
